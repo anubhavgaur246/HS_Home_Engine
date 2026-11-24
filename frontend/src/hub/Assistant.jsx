@@ -93,7 +93,7 @@ export function Assistant({
               (t) => `<button class="inline" data-go="${t.id}">${t.name}</button>`
             ).join(', ')}.`
           : 'No live tools are available yet.'
-        : `Log in first and I’ll show your tools. <button class="inline" data-go="login">Log in</button>`;
+        : `Please login through your Highspring email ID. <button class="inline" data-go="login">Employee login</button>`;
     }
     if (q.includes('manual') || q.includes('guide') || q.includes('demo')) {
       const links = LIVE.filter((t) => t.manual).map(

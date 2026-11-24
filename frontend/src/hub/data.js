@@ -30,6 +30,7 @@ export const mapApiTools = (apiTools = []) =>
       manual: tool.user_guide_url || '',
       demo: tool.video_url || '',
       desc: tool.description || '',
+      imageUrl: tool.image_url || '',
       features: [],
       enabled,
       soon: upcoming,

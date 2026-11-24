@@ -33,6 +33,13 @@ import {
   mapApiAnnouncements,
   setApiTools,
 } from './hub/data';
+import {
+  AUTH_EXPIRED_EVENT,
+  apiFetch,
+  clearAuthSession,
+  getTokenExpiry,
+  isTokenExpired,
+} from './auth';
 
 const reduce =
   typeof window !== 'undefined' &&
@@ -55,6 +62,9 @@ const prettifyName = (email = '') =>
     .split('@')[0]
     .replace(/[._-]+/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
+
+const responseError = (result, fallback) =>
+  result?.detail || result?.error || result?.message || fallback;
 
 const mapBackendUser = (data) => {
   const email = data.email || '';
@@ -79,12 +89,33 @@ const readAuthLink = () => {
   return token && ['setup', 'recovery'].includes(action) ? { token, action } : null;
 };
 
+const readStoredToken = () => {
+  let sessionToken = null;
+  try {
+    const raw = sessionStorage.getItem('hs_user');
+    if (raw) {
+      const u = JSON.parse(raw);
+      if (u?.token) sessionToken = u.token;
+    }
+  } catch (e) {
+    /* noop */
+  }
+  if (sessionToken && !isTokenExpired(sessionToken)) return sessionToken;
+  try {
+    const token = sessionStorage.getItem('hs-access-token');
+    if (token) return token;
+  } catch (e) {
+    /* noop */
+  }
+  return sessionToken;
+};
+
 const loadUser = () => {
   try {
     const raw = sessionStorage.getItem('hs_user');
     if (raw) {
       const u = JSON.parse(raw);
-      if (u && u.email) {
+      if (u && u.email && !isTokenExpired(u.token)) {
         const mapped = mapBackendUser({
           email: u.email,
           role: u.rawRole || u.role,
@@ -104,7 +135,7 @@ const loadUser = () => {
   try {
     const token = sessionStorage.getItem('hs-access-token');
     const email = sessionStorage.getItem('hs-user-email');
-    if (token && email) {
+    if (token && email && !isTokenExpired(token)) {
       return mapBackendUser({ access_token: token, email, role: sessionStorage.getItem('hs-user-role') });
     }
   } catch (e) {
@@ -144,6 +175,7 @@ export function App() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [toolsVersion, setToolsVersion] = useState(0);
   const AUTH_API_BASE = '/api/auth';
+  const authExpiredRef = useRef(false);
 
   const navigate = (h) => {
     const target = h.startsWith('#') ? h : `#${h}`;
@@ -190,7 +222,59 @@ export function App() {
     }, action ? 6300 : 3100);
   };
 
+  const expireSession = () => {
+    if (authExpiredRef.current) return;
+    authExpiredRef.current = true;
+    clearAuthSession();
+    setUser(null);
+    setPendingTool(null);
+    setEditingPost(null);
+    setAuthLink(null);
+    setAssistantOpen(false);
+    setModal('login');
+    toast('Your session expired. Please log in again.');
+  };
+
+  useEffect(() => {
+    window.addEventListener(AUTH_EXPIRED_EVENT, expireSession);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, expireSession);
+  }, []);
+
+  useEffect(() => {
+    if (!authLink && isTokenExpired(readStoredToken())) expireSession();
+  }, []);
+
+  useEffect(() => {
+    if (!user?.token) return undefined;
+    let timer = null;
+    const checkExpiry = () => {
+      if (isTokenExpired(user.token)) expireSession();
+    };
+    const schedule = () => {
+      const expiresAt = getTokenExpiry(user.token);
+      if (expiresAt === null) return;
+      const remaining = expiresAt - Date.now();
+      if (remaining <= 0) {
+        expireSession();
+        return;
+      }
+      timer = window.setTimeout(() => {
+        if (isTokenExpired(user.token)) expireSession();
+        else schedule();
+      }, Math.min(remaining + 250, 2147483647));
+    };
+    schedule();
+    window.addEventListener('focus', checkExpiry);
+    document.addEventListener('visibilitychange', checkExpiry);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener('focus', checkExpiry);
+      document.removeEventListener('visibilitychange', checkExpiry);
+    };
+  }, [user?.token]);
+
   const setSessionUser = (result) => {
+    authExpiredRef.current = false;
     sessionStorage.setItem('hs-access-token', result.access_token);
     sessionStorage.setItem('hs-user-email', result.email);
     sessionStorage.setItem('hs-user-role', result.role || '');
@@ -323,6 +407,7 @@ export function App() {
         };
       }
       const u = mapBackendUser(data);
+      authExpiredRef.current = false;
       setUser(u);
       const p = pendingTool;
       setPendingTool(null);
@@ -350,10 +435,11 @@ export function App() {
             'Unable to reset your password.',
         };
       }
-      const loginResponse = await fetch('/api/auth/login', {
+      const resetEmail = resetResult?.data?.email || email;
+      const loginResponse = await fetch(`${AUTH_API_BASE}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password: newPassword }),
+        body: JSON.stringify({ email: resetEmail, password: newPassword }),
       });
       const loginResult = await loginResponse.json().catch(() => ({}));
       const data = loginResult?.data || {};
@@ -368,6 +454,7 @@ export function App() {
         };
       }
       const u = mapBackendUser(data);
+      authExpiredRef.current = false;
       setUser(u);
       const p = pendingTool;
       setPendingTool(null);
@@ -418,9 +505,10 @@ export function App() {
       const loginResult = await loginResponse.json().catch(() => ({}));
       const data = loginResult?.data || {};
       if (!loginResponse.ok || !data.access_token) {
-        return { ok: true, afterLogin: () => toast('Password updated. Please log in with your new password.') };
+        return { ok: true, afterLogin: () => toast('Password updated. Please use Employee login with your new password.') };
       }
       const u = mapBackendUser(data);
+      authExpiredRef.current = false;
       setUser(u);
       const p = pendingTool;
       setPendingTool(null);
@@ -431,24 +519,9 @@ export function App() {
   };
 
   const logout = () => {
-    sessionStorage.removeItem('hs-access-token');
-    sessionStorage.removeItem('hs-user-email');
-    sessionStorage.removeItem('hs-user-role');
-    sessionStorage.removeItem('hs-user-level');
-    sessionStorage.removeItem('hs-user-team');
-    sessionStorage.removeItem('hs-user-programme-name');
-    sessionStorage.removeItem('hs-user-project-name');
-    sessionStorage.removeItem('hs-user-manager');
-    sessionStorage.removeItem('hs-user-lead');
+    clearAuthSession();
+    authExpiredRef.current = false;
     setUser(null);
-    try {
-      sessionStorage.removeItem('hs_user');
-      sessionStorage.removeItem('hs-access-token');
-      sessionStorage.removeItem('hs-user-email');
-      sessionStorage.removeItem('hs-user-role');
-    } catch (e) {
-      /* noop */
-    }
     navigate('top');
     toast('Logged out');
   };
@@ -470,16 +543,16 @@ export function App() {
         const form = new FormData();
         form.append('file', file);
         form.append('kind', kind);
-        const response = await fetch('/api/announcements/media', {
+        const response = await apiFetch('/api/announcements/media', {
           method: 'POST',
           headers,
           body: form,
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result?.success === false) {
-          throw new Error(result?.message || `Unable to upload ${kind}`);
+          throw new Error(responseError(result, `Unable to upload ${kind}`));
         }
-        return result.data.object_ref;
+        return result?.data?.object_ref;
       };
       const payload = {
         type: {
@@ -504,7 +577,7 @@ export function App() {
       if (imageRef) payload.image_url = imageRef;
       if (documentRef) payload.document_url = documentRef;
 
-      const response = await fetch(
+      const response = await apiFetch(
         editingId ? `/api/announcements/${editingId}` : '/api/announcements',
         {
           method: editingId ? 'PATCH' : 'POST',
@@ -514,7 +587,7 @@ export function App() {
       );
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.success === false) {
-        throw new Error(result?.message || 'Unable to save the update');
+        throw new Error(responseError(result, 'Unable to save the update'));
       }
       const saved = mapApiAnnouncements([result.data])[0];
       const isPublished = saved.date <= iso(new Date());
@@ -535,12 +608,12 @@ export function App() {
 
   const editAnnouncement = async (post) => {
     try {
-      const response = await fetch(`/api/announcements/${post.id}/manage`, {
+      const response = await apiFetch(`/api/announcements/${post.id}/manage`, {
         headers: { Authorization: `Bearer ${user.token}` },
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.success === false) {
-        throw new Error(result?.message || 'Unable to open this update for editing');
+        throw new Error(responseError(result, 'Unable to open this update for editing'));
       }
       setEditingPost(mapApiAnnouncements([result.data])[0]);
       setModal('post');
@@ -552,13 +625,13 @@ export function App() {
   const deleteAnnouncement = async (post) => {
     if (!window.confirm(`Delete “${post.title}”?`)) return;
     try {
-      const response = await fetch(`/api/announcements/${post.id}`, {
+      const response = await apiFetch(`/api/announcements/${post.id}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${user.token}` },
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.success === false) {
-        throw new Error(result?.message || 'Unable to delete this update');
+        throw new Error(responseError(result, 'Unable to delete this update'));
       }
       setPosts((current) => current.filter((item) => item.id !== post.id));
       navigate('whats-new');
@@ -601,7 +674,7 @@ export function App() {
       .then((response) => response.json().catch(() => ({})))
       .then((result) => {
         if (cancelled) return;
-        if (result?.success === false) throw new Error(result?.message || 'Unable to load tools');
+        if (result?.success !== true) throw new Error(responseError(result, 'Unable to load tools'));
         setApiTools(result?.data?.tools || []);
         setToolsVersion((version) => version + 1);
       })
@@ -626,7 +699,7 @@ export function App() {
           const response = await fetch(`/api/announcements?offset=${offset}&limit=100`);
           const result = await response.json().catch(() => ({}));
           if (!response.ok || result?.success === false) {
-            throw new Error(result?.message || 'Unable to load updates');
+            throw new Error(responseError(result, 'Unable to load updates'));
           }
           const page = result?.data?.announcements || [];
           announcements.push(...page);
@@ -811,7 +884,7 @@ export function App() {
         'Log in',
         'One login for every tool',
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>',
-        'login sign in',
+        'employee login sign in',
         () => openLogin(),
       ]);
     }

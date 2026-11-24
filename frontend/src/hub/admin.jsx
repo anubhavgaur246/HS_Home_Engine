@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './modals';
 import { ICONS, SPARK } from './icons';
 import { TOOLS, setApiTools } from './data';
 import { Raw } from './parts';
+import { apiFetch } from '../auth';
 
 const API_BASE = '/api';
 
@@ -29,6 +30,21 @@ const authHeaders = (token) => ({
   Authorization: `Bearer ${token}`,
 });
 
+const uploadToolImage = async (file, token) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await apiFetch(`${API_BASE}/tools/media`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: formData,
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result?.success === false) {
+    throw new Error(errText(result, 'Unable to upload the tool image.'));
+  }
+  return result?.data?.object_ref || null;
+};
+
 const mapApiUser = (user) => ({
   id: user.id,
   apiUser: true,
@@ -43,6 +59,11 @@ const mapApiUser = (user) => ({
   fromTeamsphere: !!user.from_teamsphere,
   raw: user,
 });
+
+const uniqueSorted = (values) =>
+  [...new Set(values.filter((value) => value !== null && value !== undefined && value !== ''))].sort(
+    (first, second) => String(first).localeCompare(String(second))
+  );
 
 const configsFromTools = (tools = []) =>
   Object.fromEntries(
@@ -97,6 +118,7 @@ const EMPTY_TOOL_EDIT = {
   description: '',
   user_guide_url: '',
   video_url: '',
+  image_url: '',
   poc_id: '',
   is_product_live: false,
   is_upcoming: false,
@@ -116,6 +138,7 @@ function ToolEditModal({ open, tool, onClose, onSave }) {
       description: raw.description || tool.desc || '',
       user_guide_url: raw.user_guide_url || tool.manual || '',
       video_url: raw.video_url || tool.demo || '',
+      image_url: raw.image_url || tool.imageUrl || '',
       poc_id: raw.poc_id ?? '',
       is_product_live: raw.is_product_live ?? !!tool.enabled,
       is_upcoming: raw.is_upcoming ?? !!tool.soon,
@@ -143,6 +166,7 @@ function ToolEditModal({ open, tool, onClose, onSave }) {
       description: form.description.trim() || null,
       user_guide_url: form.user_guide_url.trim() || null,
       video_url: form.video_url.trim() || null,
+      image_url: form.image_url || null,
       poc_id: poc ? Number(poc) : null,
       is_product_live: !!form.is_product_live,
       is_upcoming: !!form.is_upcoming,
@@ -220,7 +244,208 @@ function ToolEditModal({ open, tool, onClose, onSave }) {
   );
 }
 
-const EMPTY_USER = { email: '', role: 'USER' };
+const EMPTY_TOOL = {
+  name: '',
+  link: '',
+  video_url: '',
+  user_guide_url: '',
+  poc_id: '',
+  description: '',
+  is_product_live: false,
+  is_upcoming: false,
+};
+
+function AddToolModal({ open, onClose, user, onAdded, toast }) {
+  const [form, setForm] = useState(EMPTY_TOOL);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [success, setSuccess] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [invalid, setInvalid] = useState({});
+
+  const set = (key) => (value) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    if (invalid[key]) {
+      setInvalid((current) => ({ ...current, [key]: false }));
+    }
+    if (error) setError('');
+  };
+
+  const selectImage = (event) => {
+    const file = event.target.files?.[0] || null;
+    setImageFile(file);
+    setImagePreview(file ? URL.createObjectURL(file) : '');
+    if (error) setError('');
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    setForm(EMPTY_TOOL);
+    setImageFile(null);
+    setImagePreview('');
+    setSuccess('');
+    setError('');
+    setInvalid({});
+  }, [open]);
+
+  useEffect(() => () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const name = String(form.name || '').trim();
+    if (!name) {
+      setInvalid({ name: true });
+      return;
+    }
+    const poc = String(form.poc_id || '').trim();
+    if (poc && Number.isNaN(Number(poc))) {
+      setError('POC ID must be a number.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    try {
+      const imageUrl = imageFile ? await uploadToolImage(imageFile, user?.token) : null;
+      const payload = {
+        name,
+        link: form.link.trim() || null,
+        video_url: form.video_url.trim() || null,
+        user_guide_url: form.user_guide_url.trim() || null,
+        poc_id: poc ? Number(poc) : null,
+        description: form.description.trim() || null,
+        image_url: imageUrl,
+        is_product_live: !!form.is_product_live,
+        is_upcoming: !!form.is_upcoming,
+      };
+      const response = await apiFetch(`${API_BASE}/tools`, {
+        method: 'POST',
+        headers: { ...authHeaders(user?.token), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success === false) {
+        throw new Error(errText(result, 'Unable to add this tool.'));
+      }
+      setSuccess(`${name} has been added.`);
+      toast?.(`Tool ${name} added`);
+      await onAdded();
+    } catch (submitError) {
+      setError(submitError.message || 'Unable to add this tool.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} className="add-tool-modal" labelledBy="atTitle">
+      {success ? (
+        <div className="success show" role="status">
+          <svg className="check-anim" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="32" />
+            <path d="M20 33l8 8 16-17" />
+          </svg>
+          <h2>Tool added</h2>
+          <p className="lead">{success}</p>
+          <button className="btn" type="button" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      ) : (
+        <>
+          <h2 id="atTitle">Add new tool</h2>
+          <p className="lead">Only the tool name is required. Leave the rest blank to store them as None.</p>
+          {error ? (
+            <div className="form-error show" role="alert" style={{ marginBottom: 14 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v5M12 16.5v.5" />
+              </svg>
+              {error}
+            </div>
+          ) : null}
+          <form onSubmit={submit} noValidate>
+            <div className="tool-form">
+              <Field label="Tool name *" value={form.name} onChange={set('name')} required invalid={invalid.name} />
+              <Field label="POC ID" type="number" value={form.poc_id} onChange={set('poc_id')} />
+              <Field label="App URL" value={form.link} onChange={set('link')} />
+              <Field label="User guide URL" value={form.user_guide_url} onChange={set('user_guide_url')} />
+              <Field label="Demo URL" value={form.video_url} onChange={set('video_url')} />
+              <div className="ff no-ic full">
+                <textarea
+                  placeholder=" "
+                  value={form.description}
+                  onChange={(event) => set('description')(event.target.value)}
+                />
+                <label>Description</label>
+              </div>
+              <label className="tool-image-field full">
+                <span>Tool image (optional)</span>
+                <input
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp"
+                  onChange={selectImage}
+                  disabled={busy}
+                />
+                {imagePreview ? (
+                  <img src={imagePreview} alt="Selected tool preview" />
+                ) : null}
+              </label>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={form.is_product_live}
+                  onChange={(event) => set('is_product_live')(event.target.checked)}
+                />
+                <span className="track"></span>Enabled
+              </label>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={form.is_upcoming}
+                  onChange={(event) => set('is_upcoming')(event.target.checked)}
+                />
+                <span className="track"></span>Coming soon
+              </label>
+            </div>
+            <div className="form-foot" style={{ marginTop: 20 }}>
+              <button className="btn" type="button" onClick={onClose} disabled={busy}>
+                Cancel
+              </button>
+              <button
+                className={`btn primary${busy ? ' loading' : ''}`}
+                type="submit"
+                disabled={busy}
+                style={{ minHeight: 52, padding: '0 28px' }}
+              >
+                <span className="spinner" />
+                <span className="btn-label">Save tool</span>
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+const EMPTY_USER = {
+  email: '',
+  role: 'USER',
+  first_name: '',
+  last_name: '',
+  ldap: '',
+  google_email: '',
+  level: '',
+  team: '',
+  programme_name: '',
+  projectname: '',
+  manager: '',
+  lead: '',
+};
 const CREATABLE_ROLES = ['USER', 'ADMIN', 'MANAGER', 'LEAD', 'CO_LEAD', 'HR', 'TA'];
 
 function AddUserModal({ open, onClose, user, onAdded, toast }) {
@@ -256,12 +481,29 @@ function AddUserModal({ open, onClose, user, onAdded, toast }) {
       return;
     }
 
+    const optional = (key) => String(form[key] || '').trim() || null;
+    const payload = {
+      email,
+      role: form.role,
+      first_name: optional('first_name'),
+      last_name: optional('last_name'),
+      ldap: optional('ldap'),
+      google_email: optional('google_email'),
+      level: optional('level'),
+      team: optional('team'),
+      programme_name: optional('programme_name'),
+      projectname: optional('projectname'),
+      manager: optional('manager'),
+      lead: optional('lead'),
+    };
     const row = {
       id: Date.now(),
-      name: email.split('@')[0],
+      name: payload.first_name || email.split('@')[0],
       email,
       role: ROLE_LABEL[form.role] || form.role,
       rawRole: form.role,
+      project: payload.projectname || payload.team || '—',
+      level: payload.level || '—',
       status: 'Active',
       fromTeamsphere: false,
     };
@@ -276,10 +518,10 @@ function AddUserModal({ open, onClose, user, onAdded, toast }) {
 
     setBusy(true);
     try {
-      const response = await fetch(`${API_BASE}/users`, {
+      const response = await apiFetch(`${API_BASE}/users`, {
         method: 'POST',
         headers: { ...authHeaders(user.token), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, role: form.role }),
+        body: JSON.stringify(payload),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.success === false) {
@@ -320,7 +562,7 @@ function AddUserModal({ open, onClose, user, onAdded, toast }) {
         <>
           <h2 id="auTitle">Add new user</h2>
           <p className="lead">
-            Users created here are managed by this home engine. They must reset their password at first sign-in.
+            Email and role are required. Other Teamsphere fields are optional and default to None. Users must reset their password at first sign-in.
           </p>
           {error ? (
             <div className="form-error show" role="alert" style={{ marginBottom: 14 }}>
@@ -348,6 +590,16 @@ function AddUserModal({ open, onClose, user, onAdded, toast }) {
                 options={CREATABLE_ROLES}
                 required
               />
+              <Field label="First name" value={form.first_name} onChange={set('first_name')} />
+              <Field label="Last name" value={form.last_name} onChange={set('last_name')} />
+              <Field label="LDAP" value={form.ldap} onChange={set('ldap')} />
+              <Field label="Google email" type="email" value={form.google_email} onChange={set('google_email')} />
+              <Field label="Level" value={form.level} onChange={set('level')} />
+              <Field label="Team" value={form.team} onChange={set('team')} />
+              <Field label="Programme name" value={form.programme_name} onChange={set('programme_name')} />
+              <Field label="Project name" value={form.projectname} onChange={set('projectname')} />
+              <Field label="Manager" value={form.manager} onChange={set('manager')} />
+              <Field label="Lead" value={form.lead} onChange={set('lead')} />
             </div>
             <div className="form-foot" style={{ marginTop: 20 }}>
               <button className="btn" type="button" onClick={onClose}>
@@ -382,14 +634,18 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     total_pages: 1,
   });
   const [usersLoading, setUsersLoading] = useState(false);
+  const [userSearch, setUserSearch] = useState('');
+  const [teamSphereSearch, setTeamSphereSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [featureList, setFeatureList] = useState([]);
   const [toolState, setToolState] = useState(() => ({
     tools: [...TOOLS],
     configs: configsFromTools(TOOLS),
   }));
   const [addUserOpen, setAddUserOpen] = useState(false);
+  const [addToolOpen, setAddToolOpen] = useState(false);
   const [editingTool, setEditingTool] = useState(null);
-  const [newTool, setNewTool] = useState({ name: '', sub: '', desc: '', url: '' });
   const toastRef = useRef(toast);
   toastRef.current = toast;
 
@@ -403,12 +659,15 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
       setUsersLoading(true);
       try {
         const [otherResponse, teamsphereResponse] = await Promise.all([
-          fetch(`${API_BASE}/users/non-teamsphere`, {
+          apiFetch(`${API_BASE}/users/non-teamsphere`, {
             headers: authHeaders(user.token),
           }),
-          fetch(`${API_BASE}/users/teamsphere?page=${teamspherePage}`, {
-            headers: authHeaders(user.token),
-          }),
+          apiFetch(
+            `${API_BASE}/users/teamsphere?page=${teamspherePage}&search=${encodeURIComponent(
+              teamSphereSearch.slice(0, 255)
+            )}`,
+            { headers: authHeaders(user.token) }
+          ),
         ]);
         const [otherResult, teamsphereResult] = await Promise.all([
           otherResponse.json().catch(() => ({})),
@@ -440,8 +699,16 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         setUsersLoading(false);
       }
     },
-    [user?.token, teamspherePage]
+    [user?.token, teamspherePage, teamSphereSearch]
   );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setTeamspherePage(1);
+      setTeamSphereSearch(userSearch.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [userSearch]);
 
   const loadTools = useCallback(async () => {
     try {
@@ -464,10 +731,42 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     loadTools();
   }, [loadUsers, loadTools]);
 
+  const allUsers = useMemo(
+    () => [
+      ...nonTeamsphereUsers.map((entry) => ({ ...entry, source: 'OTHER' })),
+      ...teamsphereUsers.map((entry) => ({ ...entry, source: 'TEAMSPHERE' })),
+    ],
+    [nonTeamsphereUsers, teamsphereUsers]
+  );
+
+  const roleOptions = useMemo(() => uniqueSorted(allUsers.map((entry) => entry.rawRole)), [allUsers]);
+  const statusOptions = useMemo(() => uniqueSorted(allUsers.map((entry) => entry.status)), [allUsers]);
+
+  const filteredUsers = useMemo(() => {
+    const query = userSearch.trim().toLowerCase();
+    return allUsers.filter((entry) => {
+      if (roleFilter !== 'ALL' && entry.rawRole !== roleFilter) return false;
+      if (statusFilter !== 'ALL' && entry.status !== statusFilter) return false;
+      if (!query) return true;
+      return [entry.name, entry.ldap, entry.email, entry.role, entry.project, entry.level].some(
+        (value) => String(value ?? '').toLowerCase().includes(query)
+      );
+    });
+  }, [allUsers, userSearch, roleFilter, statusFilter]);
+
+  const filteredOtherUsers = filteredUsers.filter((entry) => entry.source === 'OTHER');
+  const filteredTeamsphereUsers = filteredUsers.filter((entry) => entry.source === 'TEAMSPHERE');
+
+  const clearUserFilters = () => {
+    setUserSearch('');
+    setRoleFilter('ALL');
+    setStatusFilter('ALL');
+  };
+
+  const hasUserFilters = !!userSearch || roleFilter !== 'ALL' || statusFilter !== 'ALL';
+
   const totalUsers = nonTeamsphereUsers.length + teamspherePaging.total;
-  const activeUsers = [...nonTeamsphereUsers, ...teamsphereUsers].filter(
-    (entry) => entry.status === 'Active'
-  ).length;
+  const activeUsers = allUsers.filter((entry) => entry.status === 'Active').length;
   const enabledTools = Object.values(toolState.configs).filter((config) => config.enabled).length;
 
   const setToolConfig = (id, patch) => {
@@ -486,7 +785,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
 
     if (user?.token && tool?.apiId) {
       try {
-        const response = await fetch(`${API_BASE}/tools/${tool.apiId}`, {
+        const response = await apiFetch(`${API_BASE}/tools/${tool.apiId}`, {
           method: 'PATCH',
           headers: {
             ...authHeaders(user.token),
@@ -530,75 +829,12 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     toast?.('Tool deleted');
   };
 
-  const addTool = async () => {
-    const name = newTool.name.trim();
-    if (!name) {
-      toast?.('Enter a tool name');
-      return;
-    }
-
-    const localTool = {
-      id: name.toLowerCase().replace(/\s+/g, '-'),
-      name,
-      sub: newTool.sub.trim() || 'New tool',
-      accent: '#1C5BDB',
-      url: newTool.url.trim() || '#',
-      manual: '',
-      demo: '',
-      desc: newTool.desc.trim() || name,
-      features: [],
-      soon: false,
-    };
-
-    if (user?.token) {
-      try {
-        const response = await fetch(`${API_BASE}/tools`, {
-          method: 'POST',
-          headers: {
-            ...authHeaders(user.token),
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            name,
-            link: newTool.url.trim() || null,
-            description: newTool.desc.trim() || name,
-            is_product_live: true,
-            is_upcoming: false,
-          }),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || result?.success === false) {
-          throw new Error(errText(result, 'Unable to add this tool.'));
-        }
-      } catch (error) {
-        toast?.(error.message || 'Unable to add this tool.');
-        return;
-      }
-    }
-
-    setToolState((current) => {
-      if (current.tools.some((tool) => tool.id === localTool.id)) {
-        return current;
-      }
-      return {
-        tools: [...current.tools, localTool],
-        configs: {
-          ...current.configs,
-          [localTool.id]: { enabled: true, manual: '', demo: '' },
-        },
-      };
-    });
-    setNewTool({ name: '', sub: '', desc: '', url: '' });
-    if (user?.token) await loadTools();
-    toast?.(`${name} added`);
-  };
-
   const saveTool = async (payload) => {
     const tool = editingTool;
     if (!tool) return;
 
     if (user?.token && tool.apiId) {
-      const response = await fetch(`${API_BASE}/tools/${tool.apiId}`, {
+      const response = await apiFetch(`${API_BASE}/tools/${tool.apiId}`, {
         method: 'PUT',
         headers: {
           ...authHeaders(user.token),
@@ -686,7 +922,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     if (!window.confirm(`Remove ${entry.name}?`)) return;
     if (entry.apiUser && user?.token) {
       try {
-        const response = await fetch(`${API_BASE}/users/${entry.id}`, {
+        const response = await apiFetch(`${API_BASE}/users/${entry.id}`, {
           method: 'DELETE',
           headers: authHeaders(user.token),
         });
@@ -885,124 +1121,87 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         </div>
 
         <div className="a-panel" hidden={tab !== 'tools'}>
-          <div className="tool-config">
-            <div>
-              <table className="a-table">
-                <thead>
-                  <tr>
-                    <th>Tool</th>
-                    <th>Enabled</th>
-                    <th>User guide URL</th>
-                    <th>Demo URL</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {toolState.tools.map((tool) => {
-                    const config = toolState.configs[tool.id] || {};
-                    return (
-                      <tr key={tool.id}>
-                        <td style={{ fontWeight: 700 }}>{tool.name}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className={`toggle ${config.enabled ? 'on' : 'off'}`}
-                            onClick={() => toggleTool(tool.id)}
-                            aria-label={`${config.enabled ? 'Disable' : 'Enable'} ${tool.name}`}
-                          />
-                        </td>
-                        <td>
-                          <div className="url-row">
-                            <input
-                              value={config.manual || ''}
-                              onChange={(event) =>
-                                setToolConfig(tool.id, { manual: event.target.value })
-                              }
-                              placeholder="Paste URL"
-                            />
-                          </div>
-                        </td>
-                        <td>
-                          <div className="url-row">
-                            <input
-                              value={config.demo || ''}
-                              onChange={(event) =>
-                                setToolConfig(tool.id, { demo: event.target.value })
-                              }
-                              placeholder="Paste URL"
-                            />
-                          </div>
-                        </td>
-                        <td>
-                          <div className="a-actions">
-                            <button
-                              type="button"
-                              className="btn sm"
-                              onClick={() => setEditingTool(tool)}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              className="btn sm"
-                              style={{ color: 'var(--danger)' }}
-                              onClick={() => deleteTool(tool.id)}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div className="config-side">
-              <h3>Add a new tool</h3>
-              <div className="ff no-ic">
-                <input
-                  placeholder=" "
-                  value={newTool.name}
-                  onChange={(event) => setNewTool({ ...newTool, name: event.target.value })}
-                />
-                <label>Tool name</label>
-              </div>
-              <div className="ff no-ic">
-                <input
-                  placeholder=" "
-                  value={newTool.sub}
-                  onChange={(event) => setNewTool({ ...newTool, sub: event.target.value })}
-                />
-                <label>Category (e.g. Scheduling)</label>
-              </div>
-              <div className="ff no-ic">
-                <input
-                  placeholder=" "
-                  value={newTool.desc}
-                  onChange={(event) => setNewTool({ ...newTool, desc: event.target.value })}
-                />
-                <label>Short description</label>
-              </div>
-              <div className="ff no-ic">
-                <input
-                  placeholder=" "
-                  value={newTool.url}
-                  onChange={(event) => setNewTool({ ...newTool, url: event.target.value })}
-                />
-                <label>App URL</label>
-              </div>
-              <button
-                type="button"
-                className="btn primary"
-                style={{ width: '100%' }}
-                onClick={addTool}
-              >
-                <Raw html={SPARK} />
-                Add tool
-              </button>
-            </div>
+          <div className="a-head">
+            <h2>Tools</h2>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => setAddToolOpen(true)}
+            >
+              <Raw html={SPARK} />
+              Add new tool
+            </button>
           </div>
+          <table className="a-table">
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>Enabled</th>
+                <th>User guide URL</th>
+                <th>Demo URL</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {toolState.tools.map((tool) => {
+                const config = toolState.configs[tool.id] || {};
+                return (
+                  <tr key={tool.id}>
+                    <td style={{ fontWeight: 700 }}>{tool.name}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`toggle ${config.enabled ? 'on' : 'off'}`}
+                        onClick={() => toggleTool(tool.id)}
+                        aria-label={`${config.enabled ? 'Disable' : 'Enable'} ${tool.name}`}
+                      />
+                    </td>
+                    <td>
+                      <div className="url-row">
+                        <input
+                          value={config.manual || ''}
+                          onChange={(event) =>
+                            setToolConfig(tool.id, { manual: event.target.value })
+                          }
+                          placeholder="Paste URL"
+                        />
+                      </div>
+                    </td>
+                    <td>
+                      <div className="url-row">
+                        <input
+                          value={config.demo || ''}
+                          onChange={(event) =>
+                            setToolConfig(tool.id, { demo: event.target.value })
+                          }
+                          placeholder="Paste URL"
+                        />
+                      </div>
+                    </td>
+                    <td>
+                      <div className="a-actions">
+                        <button
+                          type="button"
+                          className="btn sm"
+                          onClick={() => setEditingTool(tool)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          style={{ color: 'var(--danger)' }}
+                          onClick={() => deleteTool(tool.id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
 
         <div className="a-panel" hidden={tab !== 'users'}>
@@ -1017,12 +1216,73 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               Add new user
             </button>
           </div>
+          <div className="a-user-filters">
+            <div className="search a-user-search">
+              <svg
+                className="icon s-ic"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <label className="sr" htmlFor="userSearch">
+                Search users
+              </label>
+              <input
+                id="userSearch"
+                type="search"
+                placeholder="Search"
+                autoComplete="off"
+                value={userSearch}
+                onChange={(event) => setUserSearch(event.target.value)}
+              />
+            </div>
+            <select
+              className="a-user-select"
+              value={roleFilter}
+              onChange={(event) => setRoleFilter(event.target.value)}
+              aria-label="Filter by role"
+            >
+              <option value="ALL">All roles</option>
+              {roleOptions.map((role) => (
+                <option key={role} value={role}>
+                  {ROLE_LABEL[role] || role}
+                </option>
+              ))}
+            </select>
+            <select
+              className="a-user-select"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter by member status"
+            >
+              <option value="ALL">All members</option>
+              {statusOptions.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+            {hasUserFilters ? (
+              <button type="button" className="btn sm" onClick={clearUserFilters}>
+                Clear
+              </button>
+            ) : null}
+          </div>
+          <p className="a-user-count">
+            Showing <b>{filteredUsers.length}</b> of <b>{totalUsers}</b> users
+          </p>
           <section className="a-user-section">
             <div className="a-subhead">
               <h3>Users not from Teamsphere</h3>
               <span className="badge-sm muted">{nonTeamsphereUsers.length}</span>
             </div>
-            <table className="a-table">
+            <table className="a-table a-user-table">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -1035,7 +1295,9 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                   <th>Actions</th>
                 </tr>
               </thead>
-              <tbody>{renderUserRows(nonTeamsphereUsers, 'No users outside Teamsphere.')}</tbody>
+              <tbody>
+                {renderUserRows(filteredOtherUsers, 'No users match your search or filters.')}
+              </tbody>
             </table>
           </section>
 
@@ -1044,7 +1306,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               <h3>Users from Teamsphere</h3>
               <span className="badge-sm muted">{teamspherePaging.total}</span>
             </div>
-            <table className="a-table">
+            <table className="a-table a-user-table">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -1054,9 +1316,12 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                   <th>Project</th>
                   <th>Level</th>
                   <th>Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
-              <tbody>{renderUserRows(teamsphereUsers, 'No Teamsphere users yet.', false)}</tbody>
+              <tbody>
+                {renderUserRows(filteredTeamsphereUsers, 'No users match your search or filters.')}
+              </tbody>
             </table>
             <div className="a-pagination">
               <span>
@@ -1169,6 +1434,13 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         onClose={() => setAddUserOpen(false)}
         user={user}
         onAdded={addLocalUser}
+        toast={toast}
+      />
+      <AddToolModal
+        open={addToolOpen}
+        onClose={() => setAddToolOpen(false)}
+        user={user}
+        onAdded={loadTools}
         toast={toast}
       />
       <ToolEditModal

@@ -20,11 +20,11 @@ class MissingDbModelTests(unittest.TestCase):
         self.assertTrue({"requestor_name", "email_id", "notes", "demo_request_date"}.issubset({c.name for c in DemoQueries.__table__.columns}))
         self.assertTrue({"send_by", "sent_to", "cc", "bcc", "subject"}.issubset({c.name for c in EmailQueries.__table__.columns}))
         self.assertTrue({"role", "ldap", "hs_email", "access_list"}.issubset({c.name for c in AccessControl.__table__.columns}))
-        self.assertTrue({"name", "link", "video_url", "user_guide_url", "poc_id", "description", "is_product_live", "is_upcoming"}.issubset({c.name for c in Tools.__table__.columns}))
+        self.assertTrue({"name", "link", "video_url", "user_guide_url", "poc_id", "description", "image_url", "is_product_live", "is_upcoming"}.issubset({c.name for c in Tools.__table__.columns}))
 
     def test_tool_payload_contains_expected_fields(self):
         fields = set(ToolCreatePayload.model_fields)
-        self.assertTrue({"name", "link", "video_url", "user_guide_url", "poc_id", "description", "is_product_live", "is_upcoming"}.issubset(fields))
+        self.assertTrue({"name", "link", "video_url", "user_guide_url", "poc_id", "description", "image_url", "is_product_live", "is_upcoming"}.issubset(fields))
 
 
 if __name__ == "__main__":

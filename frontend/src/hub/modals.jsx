@@ -361,8 +361,8 @@ export function LoginModal({
           </div>
         </div>
         <div className="la-copy">
-          <h3>One login for every Highspring tool.</h3>
-          <p>Sign in once and move between your tools without signing in again.</p>
+          <h3>Employee login for Highspring tools.</h3>
+          <p>Please login through your Highspring email ID. We’ll send a secure link there.</p>
         </div>
       </div>
       <div className="login-form-side">
@@ -372,8 +372,8 @@ export function LoginModal({
               <span className="pi" id="pendingIc" dangerouslySetInnerHTML={{ __html: ICONS[pending.iconKey] || ICONS.hub }} />
               <span id="pendingText">
                 {pending.soon
-                  ? `Log in to turn on ${pending.name} launch alerts`
-                  : `Log in to open ${pending.name}`}
+                  ? `Employee login to turn on ${pending.name} launch alerts`
+                  : `Employee login to open ${pending.name}`}
               </span>
             </>
           )}
@@ -396,8 +396,8 @@ export function LoginModal({
           </div>
         ) : (
           <div>
-            <h2 id="loginTitle">Welcome back</h2>
-            <p className="lead">Log in with your Highspring work email.</p>
+            <h2 id="loginTitle">Employee login</h2>
+            <p className="lead">Please login through your Highspring email ID.</p>
           </div>
         )}
 
@@ -534,7 +534,7 @@ export function LoginModal({
                     if (invalidField === 'email') setInvalidField('');
                   }}
                 />
-                <label htmlFor="lgEmail">Work email</label>
+                <label htmlFor="lgEmail">Highspring email ID</label>
                 <svg className="ic icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="3" y="5" width="18" height="14" rx="3" />
                   <path d="m3 7 9 6 9-6" />
@@ -582,7 +582,7 @@ export function LoginModal({
             </div>
             <button className={`btn primary login-submit${done ? ' done' : ''}${busy ? ' loading' : ''}`} type="submit" disabled={busy}>
               <span className="spinner"></span>
-              <span className="btn-label">Log in</span>
+              <span className="btn-label">Employee login</span>
               <Raw html={ARROW} />
               <svg className="icon check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M5 12.5l4.5 4.5L19 7.5" />

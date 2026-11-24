@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, Download, FileJson2, Upload, X } from 'lucide-react';
+import { apiFetch } from '../auth';
 
 const TEMPLATE_JSON = JSON.stringify([
   {
@@ -46,17 +47,20 @@ export function EmployeeJsonImport({ user }) {
         throw new Error('The JSON must contain a non-empty array of employees, or an object with a data array.');
       }
 
-      const response = await fetch('/api/data-upload/employees/import', {
+      const formData = new FormData();
+      formData.append('file', file);
+      const response = await apiFetch('/api/data-upload/employees/import', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${user.token}`,
-          'Content-Type': 'application/json',
         },
-        body: JSON.stringify(payload),
+        body: formData,
       });
       const responseBody = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(responseBody.detail || responseBody.error || responseBody.message || 'Employee import failed.');
+      if (!response.ok || responseBody?.success === false) {
+        throw new Error(
+          responseBody.detail || responseBody.error || responseBody.message || 'Employee import failed.'
+        );
       }
 
       setResult(responseBody.data);

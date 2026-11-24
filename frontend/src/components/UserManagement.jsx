@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, Trash2, UserPlus, X } from 'lucide-react';
 import { EmployeeJsonImport } from './EmployeeJsonImport';
+import { apiFetch } from '../auth';
 
 const EDITABLE_ROLES = ['USER', 'ADMIN', 'LEAD', 'MANAGER', 'HR', 'TA', 'CO_LEAD'];
 
 async function requestJson(url, options = {}) {
-  const response = await fetch(url, options);
+  const response = await apiFetch(url, options);
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) {
+  if (!response.ok || result?.success === false) {
     throw new Error(result.detail || result.error || result.message || 'The request could not be completed.');
   }
   return result.data;
@@ -28,7 +29,7 @@ function EditUserDialog({ user, token, onClose, onSaved }) {
     setSaving(true);
     setError('');
     try {
-      await requestJson(`/api/auth/users/${user.id}`, {
+      await requestJson(`/api/users/${user.id}`, {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -73,6 +74,7 @@ export function UserManagement({ user, section, onSectionChange, onGoHome }) {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [totalUsers, setTotalUsers] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -85,11 +87,12 @@ export function UserManagement({ user, section, onSectionChange, onGoHome }) {
     setError('');
     try {
       const params = new URLSearchParams({ search: searchTerm, page: String(requestedPage) });
-      const result = await requestJson(`/api/auth/users?${params}`, {
+      const result = await requestJson(`/api/users?${params}`, {
         headers: { Authorization: `Bearer ${user.token}` },
       });
       setUsers(result?.users || []);
       setTotalUsers(result?.total || 0);
+      setPageSize(Number(result?.page_size) || 20);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -119,7 +122,7 @@ export function UserManagement({ user, section, onSectionChange, onGoHome }) {
     setAppliedSearch(searchInput.trim());
   };
 
-  const totalPages = Math.max(1, Math.ceil(totalUsers / 100));
+  const totalPages = Math.max(1, Math.ceil(totalUsers / pageSize));
 
   const createAdmin = async (event) => {
     event.preventDefault();
@@ -127,7 +130,7 @@ export function UserManagement({ user, section, onSectionChange, onGoHome }) {
     setError('');
     setNotice('');
     try {
-      await requestJson('/api/auth/users/admin', {
+      await requestJson('/api/users/admin', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${user.token}`,
@@ -151,7 +154,7 @@ export function UserManagement({ user, section, onSectionChange, onGoHome }) {
     setError('');
     setNotice('');
     try {
-      await requestJson(`/api/auth/users/${selectedUser.id}`, {
+      await requestJson(`/api/users/${selectedUser.id}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${user.token}` },
       });

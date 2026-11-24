@@ -84,7 +84,7 @@ export function Header({ theme, onToggleTheme, onOpenAssistant, onUserManagement
           )}
 
           <button type="button" className="header-login-btn" onClick={user ? onLogout : onLogin}>
-            {user ? 'Sign out' : 'Login'}
+            {user ? 'Sign out' : 'Employee login'}
           </button>
 
           {/* Theme Toggle Button */}

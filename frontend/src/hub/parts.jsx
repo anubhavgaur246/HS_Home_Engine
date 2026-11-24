@@ -336,7 +336,7 @@ export function SiteHeader({
           )}
           {!user && (
             <button className="btn primary" id="loginBtn" onClick={() => onLogin()}>
-              <span>Log in</span>
+              <span>Employee login</span>
               <Raw html={ARROW} />
             </button>
           )}

@@ -120,6 +120,7 @@ class Tools(Base):
     user_guide_url = Column(String(255), nullable=True)
     poc_id = Column(Integer, nullable=True)
     description = Column(Text, nullable=True)
+    image_url = Column(String(2048), nullable=True)
     is_product_live = Column(Boolean, nullable=True, default=False)
     is_upcoming = Column(Boolean, nullable=True, default=False)
 

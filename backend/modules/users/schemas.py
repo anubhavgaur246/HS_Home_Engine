@@ -26,6 +26,16 @@ class AdminCreatePayload(BaseModel):
 class HomeUserCreatePayload(BaseModel):
     email: str = Field(min_length=3, max_length=255)
     role: RoleType
+    first_name: str | None = Field(default=None, max_length=100)
+    last_name: str | None = Field(default=None, max_length=100)
+    ldap: str | None = Field(default=None, max_length=100)
+    google_email: str | None = Field(default=None, max_length=255)
+    level: str | None = Field(default=None, max_length=100)
+    team: str | None = Field(default=None, max_length=255)
+    programme_name: str | None = Field(default=None, max_length=255)
+    projectname: str | None = Field(default=None, max_length=255)
+    manager: str | None = Field(default=None, max_length=100)
+    lead: str | None = Field(default=None, max_length=100)
 
     @field_validator("email")
     @classmethod
@@ -34,6 +44,22 @@ class HomeUserCreatePayload(BaseModel):
         if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
             raise ValueError("Enter a valid email address")
         return email
+
+    @field_validator(
+        "first_name",
+        "last_name",
+        "ldap",
+        "google_email",
+        "level",
+        "team",
+        "programme_name",
+        "projectname",
+        "manager",
+        "lead",
+    )
+    @classmethod
+    def normalize_optional_fields(cls, value):
+        return value.strip() or None if value is not None else None
 
 
 class UserUpdatePayload(BaseModel):
@@ -76,10 +102,11 @@ class ToolCreatePayload(BaseModel):
     user_guide_url: str | None = Field(default=None, max_length=255)
     poc_id: int | None = None
     description: str | None = None
+    image_url: str | None = Field(default=None, max_length=2048)
     is_product_live: bool = False
     is_upcoming: bool = False
 
-    @field_validator("name", "link", "video_url", "user_guide_url", "description")
+    @field_validator("name", "link", "video_url", "user_guide_url", "description", "image_url")
     @classmethod
     def trim_optional_text(cls, value):
         return value.strip() if value is not None else value

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from core.database import get_db
@@ -12,6 +12,7 @@ from .schemas import (
     ToolUpdatePayload,
     UserUpdatePayload,
 )
+from .storage import download_tool_image, upload_tool_image
 from .services import (
     create_admin_service,
     create_home_user_service,
@@ -306,3 +307,28 @@ def create_tool(
             data=None,
             error=str(exc.detail),
         )
+
+
+@router.post("/tools/media", status_code=201)
+async def upload_tool_media(
+    file: UploadFile = File(...),
+    _: User = Depends(require_super_admin),
+):
+    media_ref = await upload_tool_image(file)
+    return generic_json_response(
+        success=True,
+        status_code=201,
+        message="Tool image uploaded",
+        data={"object_ref": media_ref},
+        error=None,
+    )
+
+
+@router.get("/tools/media/{filename}")
+def get_tool_media(filename: str):
+    content, content_type = download_tool_image(filename)
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
+    )

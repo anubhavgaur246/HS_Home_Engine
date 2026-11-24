@@ -16,6 +16,7 @@ from .schemas import (
     ToolUpdatePayload,
     UserUpdatePayload,
 )
+from .storage import delete_tool_image
 
 security = HTTPBearer()
 USER_PAGE_SIZE = 20
@@ -72,6 +73,7 @@ def serialize_tool(tool: Tools) -> dict:
         "user_guide_url": tool.user_guide_url,
         "poc_id": tool.poc_id,
         "description": tool.description,
+        "image_url": tool.image_url,
         "is_product_live": tool.is_product_live,
         "is_upcoming": tool.is_upcoming,
     }
@@ -153,8 +155,17 @@ def create_home_user_service(db: Session, payload: HomeUserCreatePayload):
 
     user = User(
         hs_email_id=payload.email,
+        google_email=payload.google_email,
+        ldap=payload.ldap,
         password=hash_password(TEMPORARY_PASSWORD),
-        first_name=payload.email.split("@", 1)[0][:100] or "User",
+        first_name=payload.first_name or payload.email.split("@", 1)[0][:100] or "User",
+        last_name=payload.last_name,
+        level=payload.level,
+        team=payload.team,
+        programme_name=payload.programme_name,
+        projectname=payload.projectname,
+        manager=payload.manager,
+        lead=payload.lead,
         role=payload.role,
         from_teamsphere=False,
         is_password_reset_required=True,
@@ -254,11 +265,14 @@ def replace_tool_service(db: Session, tool_id: int, payload: ToolCreatePayload):
     if tool is None:
         raise HTTPException(status_code=404, detail="Tool not found")
 
+    old_image = tool.image_url
     for field, value in payload.model_dump().items():
         setattr(tool, field, value)
 
     db.commit()
     db.refresh(tool)
+    if old_image and old_image != tool.image_url:
+        delete_tool_image(old_image)
     return serialize_tool(tool)
 
 

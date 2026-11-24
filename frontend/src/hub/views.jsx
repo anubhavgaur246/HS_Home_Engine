@@ -122,7 +122,7 @@ export function ToolCard({
         onClick={() => onOpen(t.id)}
       >
         <Raw html={LOCK} />
-        Log in to open
+        Employee login to open
       </button>
     );
   } else if (access) {
