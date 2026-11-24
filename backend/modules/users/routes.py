@@ -36,11 +36,13 @@ router = APIRouter()
 def list_users(
     search: str = Query(default="", max_length=255),
     page: int = Query(default=1, ge=1),
+    role: str = Query(default="", max_length=50),
+    status: str = Query(default="", max_length=20),
     db: Session = Depends(get_db),
     _: User = Depends(require_super_admin),
 ):
     try:
-        data = list_users_service(db, search, page)
+        data = list_users_service(db, search, page, role, status)
         return generic_json_response(
             success=True,
             status_code=200,
@@ -87,11 +89,13 @@ def create_home_user(
 def list_teamsphere_users(
     search: str = Query(default="", max_length=255),
     page: int = Query(default=1, ge=1),
+    role: str = Query(default="", max_length=50),
+    status: str = Query(default="", max_length=20),
     db: Session = Depends(get_db),
     _: User = Depends(require_super_admin),
 ):
     try:
-        data = list_teamsphere_users_service(db, search, page)
+        data = list_teamsphere_users_service(db, search, page, role, status)
         return generic_json_response(
             success=True,
             status_code=200,
@@ -111,11 +115,14 @@ def list_teamsphere_users(
 
 @router.get("/users/non-teamsphere")
 def list_non_teamsphere_users(
+    search: str = Query(default="", max_length=255),
+    role: str = Query(default="", max_length=50),
+    status: str = Query(default="", max_length=20),
     db: Session = Depends(get_db),
     _: User = Depends(require_super_admin),
 ):
     try:
-        data = list_non_teamsphere_users_service(db)
+        data = list_non_teamsphere_users_service(db, search, role, status)
         return generic_json_response(
             success=True,
             status_code=200,

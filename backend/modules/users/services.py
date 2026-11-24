@@ -85,19 +85,46 @@ def _user_search_filters(search: str):
         return []
 
     pattern = f"%{search_term}%"
-    full_name = func.concat(User.first_name, " ", func.coalesce(User.last_name, ""))
+    full_name = func.coalesce(User.first_name, "") + " " + func.coalesce(User.last_name, "")
     return [
         or_(
             User.first_name.ilike(pattern),
             User.last_name.ilike(pattern),
             full_name.ilike(pattern),
             User.hs_email_id.ilike(pattern),
+            User.google_email.ilike(pattern),
+            User.ldap.ilike(pattern),
+            User.level.ilike(pattern),
+            User.team.ilike(pattern),
+            User.projectname.ilike(pattern),
+            User.programme_name.ilike(pattern),
         )
     ]
 
 
-def list_users_service(db: Session, search: str, page: int):
+def _user_filters(search: str, role: str, status: str):
     filters = _user_search_filters(search)
+
+    role_term = role.strip().upper()
+    if role_term:
+        try:
+            filters.append(User.role == RoleType(role_term))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid role filter") from exc
+
+    status_term = status.strip().lower()
+    if status_term == "active":
+        filters.append(User.deleted_at.is_(None))
+    elif status_term == "inactive":
+        filters.append(User.deleted_at.is_not(None))
+    elif status_term:
+        raise HTTPException(status_code=400, detail="Invalid status filter")
+
+    return filters
+
+
+def list_users_service(db: Session, search: str, page: int, role: str = "", status: str = ""):
+    filters = _user_filters(search, role, status)
 
     total = db.scalar(select(func.count()).select_from(User).where(*filters)) or 0
     users = db.scalars(
@@ -115,8 +142,10 @@ def list_users_service(db: Session, search: str, page: int):
     }
 
 
-def list_teamsphere_users_service(db: Session, search: str, page: int):
-    filters = [User.from_teamsphere.is_(True), *_user_search_filters(search)]
+def list_teamsphere_users_service(
+    db: Session, search: str, page: int, role: str = "", status: str = ""
+):
+    filters = [User.from_teamsphere.is_(True), *_user_filters(search, role, status)]
 
     total = db.scalar(select(func.count()).select_from(User).where(*filters)) or 0
     users = db.scalars(
@@ -135,12 +164,9 @@ def list_teamsphere_users_service(db: Session, search: str, page: int):
     }
 
 
-def list_non_teamsphere_users_service(db: Session):
-    users = db.scalars(
-        select(User)
-        .where(User.from_teamsphere.is_(False))
-        .order_by(User.id)
-    ).all()
+def list_non_teamsphere_users_service(db: Session, search: str, role: str = "", status: str = ""):
+    filters = [User.from_teamsphere.is_(False), *_user_filters(search, role, status)]
+    users = db.scalars(select(User).where(*filters).order_by(User.id)).all()
     return {
         "users": [serialize_user(user) for user in users],
         "total": len(users),

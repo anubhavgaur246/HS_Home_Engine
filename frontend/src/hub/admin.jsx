@@ -18,6 +18,9 @@ const ROLE_LABEL = {
   USER: 'Employee',
 };
 
+const ROLE_OPTIONS = Object.keys(ROLE_LABEL).sort();
+const STATUS_OPTIONS = ['Active', 'Inactive'];
+
 const iso = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
     date.getDate()
@@ -59,11 +62,6 @@ const mapApiUser = (user) => ({
   fromTeamsphere: !!user.from_teamsphere,
   raw: user,
 });
-
-const uniqueSorted = (values) =>
-  [...new Set(values.filter((value) => value !== null && value !== undefined && value !== ''))].sort(
-    (first, second) => String(first).localeCompare(String(second))
-  );
 
 const configsFromTools = (tools = []) =>
   Object.fromEntries(
@@ -625,6 +623,7 @@ function AddUserModal({ open, onClose, user, onAdded, toast }) {
 export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
   const [tab, setTab] = useState('overview');
   const [nonTeamsphereUsers, setNonTeamsphereUsers] = useState([]);
+  const [nonTeamsphereTotal, setNonTeamsphereTotal] = useState(0);
   const [teamsphereUsers, setTeamsphereUsers] = useState([]);
   const [teamspherePage, setTeamspherePage] = useState(1);
   const [teamspherePaging, setTeamspherePaging] = useState({
@@ -635,7 +634,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
   });
   const [usersLoading, setUsersLoading] = useState(false);
   const [userSearch, setUserSearch] = useState('');
-  const [teamSphereSearch, setTeamSphereSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [featureList, setFeatureList] = useState([]);
@@ -647,32 +646,42 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
   const [addToolOpen, setAddToolOpen] = useState(false);
   const [editingTool, setEditingTool] = useState(null);
   const toastRef = useRef(toast);
+  const usersRequestRef = useRef(0);
   toastRef.current = toast;
 
   const loadUsers = useCallback(
     async (quiet = false) => {
       if (!user?.token) {
+        usersRequestRef.current += 1;
         setNonTeamsphereUsers([]);
+        setNonTeamsphereTotal(0);
         setTeamsphereUsers([]);
+        setUsersLoading(false);
         return;
       }
+      const requestId = ++usersRequestRef.current;
+      const params = new URLSearchParams();
+      params.set('search', appliedSearch.slice(0, 255));
+      if (roleFilter !== 'ALL') params.set('role', roleFilter);
+      if (statusFilter !== 'ALL') params.set('status', statusFilter);
+      const otherParams = new URLSearchParams(params);
+      const teamsphereParams = new URLSearchParams(params);
+      teamsphereParams.set('page', String(teamspherePage));
       setUsersLoading(true);
       try {
         const [otherResponse, teamsphereResponse] = await Promise.all([
-          apiFetch(`${API_BASE}/users/non-teamsphere`, {
+          apiFetch(`${API_BASE}/users/non-teamsphere?${otherParams}`, {
             headers: authHeaders(user.token),
           }),
-          apiFetch(
-            `${API_BASE}/users/teamsphere?page=${teamspherePage}&search=${encodeURIComponent(
-              teamSphereSearch.slice(0, 255)
-            )}`,
-            { headers: authHeaders(user.token) }
-          ),
+          apiFetch(`${API_BASE}/users/teamsphere?${teamsphereParams}`, {
+            headers: authHeaders(user.token),
+          }),
         ]);
         const [otherResult, teamsphereResult] = await Promise.all([
           otherResponse.json().catch(() => ({})),
           teamsphereResponse.json().catch(() => ({})),
         ]);
+        if (requestId !== usersRequestRef.current) return;
         if (!otherResponse.ok || otherResult?.success === false) {
           throw new Error(errText(otherResult, 'Unable to load users.'));
         }
@@ -681,8 +690,10 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         }
 
         const paging = teamsphereResult?.data || {};
+        const otherUsers = (otherResult?.data?.users || []).map(mapApiUser);
         const totalPages = Math.max(1, paging.total_pages || 1);
-        setNonTeamsphereUsers((otherResult?.data?.users || []).map(mapApiUser));
+        setNonTeamsphereUsers(otherUsers);
+        setNonTeamsphereTotal(otherResult?.data?.total ?? otherUsers.length);
         setTeamsphereUsers((paging.users || []).map(mapApiUser));
         setTeamspherePaging({
           total: paging.total || 0,
@@ -692,20 +703,22 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         });
         setTeamspherePage((current) => Math.min(current, totalPages));
       } catch (error) {
+        if (requestId !== usersRequestRef.current) return;
         setNonTeamsphereUsers([]);
+        setNonTeamsphereTotal(0);
         setTeamsphereUsers([]);
         if (!quiet) toastRef.current?.(error.message || 'Unable to load users.');
       } finally {
-        setUsersLoading(false);
+        if (requestId === usersRequestRef.current) setUsersLoading(false);
       }
     },
-    [user?.token, teamspherePage, teamSphereSearch]
+    [user?.token, teamspherePage, appliedSearch, roleFilter, statusFilter]
   );
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setTeamspherePage(1);
-      setTeamSphereSearch(userSearch.trim());
+      setAppliedSearch(userSearch.trim());
     }, 250);
     return () => clearTimeout(timer);
   }, [userSearch]);
@@ -739,33 +752,20 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     [nonTeamsphereUsers, teamsphereUsers]
   );
 
-  const roleOptions = useMemo(() => uniqueSorted(allUsers.map((entry) => entry.rawRole)), [allUsers]);
-  const statusOptions = useMemo(() => uniqueSorted(allUsers.map((entry) => entry.status)), [allUsers]);
-
-  const filteredUsers = useMemo(() => {
-    const query = userSearch.trim().toLowerCase();
-    return allUsers.filter((entry) => {
-      if (roleFilter !== 'ALL' && entry.rawRole !== roleFilter) return false;
-      if (statusFilter !== 'ALL' && entry.status !== statusFilter) return false;
-      if (!query) return true;
-      return [entry.name, entry.ldap, entry.email, entry.role, entry.project, entry.level].some(
-        (value) => String(value ?? '').toLowerCase().includes(query)
-      );
-    });
-  }, [allUsers, userSearch, roleFilter, statusFilter]);
-
-  const filteredOtherUsers = filteredUsers.filter((entry) => entry.source === 'OTHER');
-  const filteredTeamsphereUsers = filteredUsers.filter((entry) => entry.source === 'TEAMSPHERE');
+  const filteredOtherUsers = allUsers.filter((entry) => entry.source === 'OTHER');
+  const filteredTeamsphereUsers = allUsers.filter((entry) => entry.source === 'TEAMSPHERE');
 
   const clearUserFilters = () => {
     setUserSearch('');
+    setAppliedSearch('');
+    setTeamspherePage(1);
     setRoleFilter('ALL');
     setStatusFilter('ALL');
   };
 
   const hasUserFilters = !!userSearch || roleFilter !== 'ALL' || statusFilter !== 'ALL';
 
-  const totalUsers = nonTeamsphereUsers.length + teamspherePaging.total;
+  const totalUsers = nonTeamsphereTotal + teamspherePaging.total;
   const activeUsers = allUsers.filter((entry) => entry.status === 'Active').length;
   const enabledTools = Object.values(toolState.configs).filter((config) => config.enabled).length;
 
@@ -1245,11 +1245,14 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
             <select
               className="a-user-select"
               value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
+              onChange={(event) => {
+                setTeamspherePage(1);
+                setRoleFilter(event.target.value);
+              }}
               aria-label="Filter by role"
             >
               <option value="ALL">All roles</option>
-              {roleOptions.map((role) => (
+              {ROLE_OPTIONS.map((role) => (
                 <option key={role} value={role}>
                   {ROLE_LABEL[role] || role}
                 </option>
@@ -1258,11 +1261,14 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
             <select
               className="a-user-select"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) => {
+                setTeamspherePage(1);
+                setStatusFilter(event.target.value);
+              }}
               aria-label="Filter by member status"
             >
               <option value="ALL">All members</option>
-              {statusOptions.map((status) => (
+              {STATUS_OPTIONS.map((status) => (
                 <option key={status} value={status}>
                   {status}
                 </option>
@@ -1275,12 +1281,12 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
             ) : null}
           </div>
           <p className="a-user-count">
-            Showing <b>{filteredUsers.length}</b> of <b>{totalUsers}</b> users
+            Showing <b>{allUsers.length}</b> of <b>{totalUsers}</b> users
           </p>
           <section className="a-user-section">
             <div className="a-subhead">
               <h3>Users not from Teamsphere</h3>
-              <span className="badge-sm muted">{nonTeamsphereUsers.length}</span>
+              <span className="badge-sm muted">{nonTeamsphereTotal}</span>
             </div>
             <table className="a-table a-user-table">
               <thead>
