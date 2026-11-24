@@ -20,6 +20,24 @@ const ROLE_LABEL = {
 
 const ROLE_OPTIONS = Object.keys(ROLE_LABEL).sort();
 const STATUS_OPTIONS = ['Active', 'Inactive'];
+const ICON_VIEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
+const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>';
+const ICON_DELETE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+const ICON_BACK = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>';
+const ICON_EXTERNAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+const ICON_GUIDE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+const ICON_DEMO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
+const ICON_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+const ICON_BUG_EMPTY = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:12px"><circle cx="12" cy="12" r="10"/><path d="M8 15h8M9 9h.01M15 9h.01"/></svg>';
+
+const DEMO_BUGS = [
+  { id: 'BUG-3401', tool: 'Teamsphere', title: 'Dashboard fails to load on Firefox', reporter: 'rahul.mehta@highspring.demo', severity: 'High', status: 'open', date: '2026-11-14', desc: 'The PMO dashboard shows a blank white screen on Firefox 120+. Chrome and Edge work fine.' },
+  { id: 'BUG-3392', tool: 'HAT', title: 'Rubric score not saved after edit', reporter: 'kavya.iyer@highspring.demo', severity: 'Medium', status: 'progress', date: '2026-11-10', desc: 'When editing an existing rubric score, clicking Save shows the toast but the value reverts on page refresh.' },
+  { id: 'BUG-3380', tool: 'Staffing', title: 'Calendar sync duplicates events', reporter: 'anil.kumar@highspring.demo', severity: 'High', status: 'open', date: '2026-11-07', desc: 'Outlook calendar sync creates duplicate interview slots when re-syncing within the same day.' },
+  { id: 'BUG-3371', tool: 'Hub', title: 'Dark mode toggle resets on reload', reporter: 'sara.patel@highspring.demo', severity: 'Low', status: 'resolved', date: '2026-11-03', desc: 'Switching to dark mode and refreshing the page reverts to light mode. LocalStorage key is set but not read on init.' },
+  { id: 'BUG-3365', tool: 'Performance', title: 'Scorecard PDF export cuts off names', reporter: 'rahul.mehta@highspring.demo', severity: 'Medium', status: 'open', date: '2026-10-29', desc: 'Exporting a scorecard to PDF truncates candidate names longer than 30 characters in the header row.' },
+  { id: 'BUG-3358', tool: 'HAT', title: 'Filter dropdown empty after clearing search', reporter: 'kavya.iyer@highspring.demo', severity: 'Low', status: 'resolved', date: '2026-10-25', desc: 'Using the search bar then clearing it causes the role filter dropdown to show no options until page refresh.' },
+];
 
 const iso = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
@@ -62,6 +80,25 @@ const mapApiUser = (user) => ({
   fromTeamsphere: !!user.from_teamsphere,
   raw: user,
 });
+
+const formatBugDate = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+const findToolByIdOrName = (tools = [], value = '') => {
+  const normalized = String(value).toLowerCase().replace(/[^a-z0-9]/g, '');
+  return (
+    tools.find((tool) => tool.id === value) ||
+    tools.find(
+      (tool) =>
+        String(tool.name).toLowerCase().replace(/[^a-z0-9]/g, '') === normalized
+    ) ||
+    null
+  );
+};
 
 const configsFromTools = (tools = []) =>
   Object.fromEntries(
@@ -620,6 +657,183 @@ function AddUserModal({ open, onClose, user, onAdded, toast }) {
   );
 }
 
+export function ToolInfoPage({ user, toolId, onNavigate, toast }) {
+  const [tool, setTool] = useState(() => findToolByIdOrName(TOOLS, toolId));
+  const [config, setConfig] = useState({});
+  const [editing, setEditing] = useState(false);
+
+  const loadTool = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_BASE}/tools`);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success === false) {
+        throw new Error(errText(result, 'Unable to load tool.'));
+      }
+      const nextTools = setApiTools(result?.data?.tools || []);
+      const found = findToolByIdOrName(nextTools, toolId);
+      if (!found) {
+        toast?.('Tool not found');
+        onNavigate('admin');
+        return;
+      }
+      setTool(found);
+      setConfig(configsFromTools(nextTools)[found.id] || {});
+    } catch (error) {
+      toast?.(error.message || 'Unable to load tool.');
+    }
+  }, [toolId, onNavigate, toast]);
+
+  useEffect(() => {
+    loadTool();
+  }, [loadTool]);
+
+  const saveTool = async (payload) => {
+    if (!tool?.apiId) throw new Error('Unable to update this tool.');
+    const response = await apiFetch(`${API_BASE}/tools/${tool.apiId}`, {
+      method: 'PUT',
+      headers: { ...authHeaders(user?.token), 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result?.success === false) {
+      throw new Error(errText(result, 'Unable to update this tool.'));
+    }
+    setEditing(false);
+    toast?.(`${tool.name} updated`);
+    await loadTool();
+  };
+
+  const deleteTool = () => {
+    if (!tool || !window.confirm(`Delete ${tool.name}?`)) return;
+    toast?.(`${tool?.name || 'Tool'} deleted`);
+    onNavigate('admin');
+  };
+
+  if (!tool) {
+    return (
+      <div className="admin-wrap">
+        <div className="wrap">
+          <button type="button" className="admin-back" onClick={() => onNavigate('admin')}>
+            <Raw html={ICON_BACK} /> Back to admin
+          </button>
+          <div className="empty" style={{ marginTop: 18 }}>
+            <b>Tool not found</b>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const features = tool.raw?.features || tool.features || [];
+  const links = [
+    { label: 'App URL', href: tool.url, icon: ICON_EXTERNAL },
+    { label: 'User guide', href: config.manual, icon: ICON_GUIDE },
+    { label: 'Demo', href: config.demo, icon: ICON_DEMO },
+  ].filter((link) => link.href && link.href !== '#');
+
+  return (
+    <div className="admin-wrap">
+      <div className="wrap tool-info-page" style={{ '--accent': tool.accent }}>
+        <button type="button" className="admin-back" onClick={() => onNavigate('admin')}>
+          <Raw html={ICON_BACK} /> Back to admin
+        </button>
+        <div className="ti-hero">
+          <div className="ti-big-icon">
+            <Raw html={ICONS[tool.iconKey] || ICONS.hub} />
+          </div>
+          <div className="ti-hero-meta">
+            <h2>{tool.name}</h2>
+            <p>{tool.sub}</p>
+          </div>
+          <div className="ti-hero-actions">
+            <button type="button" className="btn primary" onClick={() => setEditing(true)}>
+              <Raw html={ICON_EDIT} /> Edit tool
+            </button>
+            <button
+              type="button"
+              className="btn"
+              style={{ color: 'var(--danger)' }}
+              onClick={deleteTool}
+            >
+              <Raw html={ICON_DELETE} /> Delete
+            </button>
+          </div>
+        </div>
+        <div className="ti-grid">
+          <div className="ti-card full">
+            <h3>Description</h3>
+            <p style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.6, margin: 0 }}>
+              {tool.desc || 'No description provided.'}
+            </p>
+          </div>
+          {features.length ? (
+            <div className="ti-card">
+              <h3>Features</h3>
+              <div className="ti-features">
+                {features.map((feature, index) => (
+                  <span key={`${feature}-${index}`}>{String(feature)}</span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <div className="ti-card">
+            <h3>Status</h3>
+            <div className="ti-status-row">
+              {config.enabled ? (
+                <span className="badge-sm ok">Enabled</span>
+              ) : (
+                <span className="badge-sm warn">Disabled</span>
+              )}
+              {tool.soon ? <span className="badge-sm muted">Coming soon</span> : null}
+              <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>
+                Accent:{' '}
+                <span
+                  style={{
+                    display: 'inline-block',
+                    width: 16,
+                    height: 16,
+                    borderRadius: 6,
+                    background: tool.accent,
+                    verticalAlign: 'middle',
+                    border: '2px solid var(--line)',
+                  }}
+                />
+              </span>
+            </div>
+          </div>
+          <div className="ti-card full">
+            <h3>Links</h3>
+            {links.length ? (
+              links.map((link) => (
+                <a
+                  key={link.label}
+                  className="ti-link"
+                  href={link.href}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Raw html={link.icon} />
+                  <span>{link.label}</span>
+                </a>
+              ))
+            ) : (
+              <p style={{ color: 'var(--muted)', fontSize: 14, fontWeight: 600 }}>
+                No links configured yet.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+      <ToolEditModal
+        open={editing}
+        tool={tool}
+        onClose={() => setEditing(false)}
+        onSave={saveTool}
+      />
+    </div>
+  );
+}
+
 export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
   const [tab, setTab] = useState('overview');
   const [nonTeamsphereUsers, setNonTeamsphereUsers] = useState([]);
@@ -637,7 +851,14 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [featureList, setFeatureList] = useState([]);
+  const [bugList, setBugList] = useState(() => DEMO_BUGS.map((bug) => ({ ...bug })));
+  const [bugFilters, setBugFilters] = useState({
+    search: '',
+    tool: '',
+    severity: '',
+    status: '',
+  });
+  const [expandedBug, setExpandedBug] = useState(null);
   const [toolState, setToolState] = useState(() => ({
     tools: [...TOOLS],
     configs: configsFromTools(TOOLS),
@@ -884,38 +1105,40 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     toast?.(`${payload.name} updated`);
   };
 
-  const addFeature = () => {
-    const title = window.prompt('Feature title:');
-    if (!title) return;
-    const tool = window.prompt('Tool (or Hub):');
-    setFeatureList((current) => [
-      ...current,
-      {
-        id: `f${Date.now()}`,
-        title,
-        tool: tool || 'Hub',
-        status: 'Planned',
-        date: iso(new Date()),
-      },
-    ]);
-    toast?.('Feature added');
-  };
+  const filteredBugs = useMemo(() => {
+    const query = bugFilters.search.trim().toLowerCase();
+    return bugList.filter((bug) => {
+      if (query && !`${bug.id} ${bug.title} ${bug.reporter}`.toLowerCase().includes(query)) {
+        return false;
+      }
+      if (bugFilters.tool && bug.tool !== bugFilters.tool) return false;
+      if (bugFilters.severity && bug.severity !== bugFilters.severity) return false;
+      if (bugFilters.status && bug.status !== bugFilters.status) return false;
+      return true;
+    });
+  }, [bugList, bugFilters]);
 
-  const cycleFeature = (id) => {
-    const statuses = ['Planned', 'In progress', 'Done'];
-    setFeatureList((current) =>
-      current.map((feature) => {
-        if (feature.id !== id) return feature;
-        const next = statuses[(statuses.indexOf(feature.status) + 1) % statuses.length];
-        toast?.(`${feature.title}: ${next}`);
-        return { ...feature, status: next };
+  const cycleBugStatus = (id) => {
+    const statuses = ['open', 'progress', 'resolved'];
+    setBugList((current) =>
+      current.map((bug) => {
+        if (bug.id !== id) return bug;
+        const next = statuses[(statuses.indexOf(bug.status) + 1) % statuses.length];
+        toast?.(`${bug.id}: ${next === 'open' ? 'Open' : next === 'progress' ? 'In progress' : 'Resolved'}`);
+        return { ...bug, status: next };
       })
     );
   };
 
-  const deleteFeature = (id) => {
-    setFeatureList((current) => current.filter((feature) => feature.id !== id));
-    toast?.('Feature removed');
+  const updateBugField = (id, key, value) => {
+    setBugList((current) =>
+      current.map((bug) => (bug.id === id ? { ...bug, [key]: value } : bug))
+    );
+    toast?.(`${id} ${key}: ${value}`);
+  };
+
+  const toggleBugDetails = (id) => {
+    setExpandedBug((current) => (current === id ? null : id));
   };
 
   const removeUser = async (entry) => {
@@ -975,21 +1198,44 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         <td>{entry.project}</td>
         <td>{entry.level}</td>
         <td>
-          <span className={`badge-sm ${entry.status === 'Active' ? 'ok' : 'warn'}`}>
-            {entry.status}
-          </span>
+          <div className="status-toggle">
+            <button
+              type="button"
+              className={`toggle ${entry.status === 'Active' ? 'on' : 'off'}`}
+              aria-label="Toggle active"
+              disabled
+            />
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: entry.status === 'Active' ? 'var(--ok)' : 'var(--muted)',
+              }}
+            >
+              {entry.status}
+            </span>
+          </div>
         </td>
         {showActions ? (
           <td>
             <div className="a-actions">
+              <button
+                type="button"
+                className="act-icon"
+                title="Edit"
+                aria-label={`Edit ${entry.name}`}
+              >
+                <Raw html={ICON_EDIT} />
+              </button>
               {entry.rawRole !== 'SUPER_ADMIN' ? (
                 <button
                   type="button"
-                  className="btn sm"
-                  style={{ color: 'var(--danger)' }}
+                  className="act-icon danger"
                   onClick={() => removeUser(entry)}
+                  title="Remove"
+                  aria-label={`Remove ${entry.name}`}
                 >
-                  Remove
+                  <Raw html={ICON_DELETE} />
                 </button>
               ) : null}
             </div>
@@ -1008,9 +1254,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
           <p className="crumb">
             <a href="#top">Home</a> / Admin
           </p>
-          <h1 style={{ fontSize: 'clamp(28px,3.2vw,40px)', fontWeight: 700, marginTop: 4 }}>
-            Admin panel
-          </h1>
+          <h1 className="admin-title">Admin panel</h1>
         </div>
         <nav className="admin-nav" role="tablist" aria-label="Admin sections">
           <button
@@ -1040,10 +1284,10 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'features'}
-            onClick={() => setTab('features')}
+            aria-selected={tab === 'bugs'}
+            onClick={() => setTab('bugs')}
           >
-            Upcoming features
+            Bugs<span className="cnt">{bugList.length}</span>
           </button>
         </nav>
 
@@ -1096,21 +1340,34 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                   <p style={{ fontSize: 14, color: 'var(--muted)', margin: '6px 0 12px' }}>
                     {tool.desc}
                   </p>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button type="button" className="btn sm" onClick={() => setTab('tools')}>
-                      Configure
+                  <div className="a-actions">
+                    <button
+                      type="button"
+                      className="act-icon"
+                      onClick={() => onNavigate(`admin/tool-info:${tool.id}`)}
+                      title="View"
+                      aria-label={`View ${tool.name}`}
+                    >
+                      <Raw html={ICON_VIEW} />
                     </button>
-                    <a className="btn sm" href="#whats-new">
-                      Updates
-                    </a>
+                    <button
+                      type="button"
+                      className="act-icon"
+                      onClick={() => setEditingTool(tool)}
+                      title="Edit"
+                      aria-label={`Edit ${tool.name}`}
+                    >
+                      <Raw html={ICON_EDIT} />
+                    </button>
                     {!tool.soon ? (
                       <button
                         type="button"
-                        className="btn sm"
-                        style={{ color: 'var(--danger)' }}
+                        className="act-icon danger"
                         onClick={() => deleteTool(tool.id)}
+                        title="Delete"
+                        aria-label={`Delete ${tool.name}`}
                       >
-                        Delete
+                        <Raw html={ICON_DELETE} />
                       </button>
                     ) : null}
                   </div>
@@ -1182,18 +1439,30 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                       <div className="a-actions">
                         <button
                           type="button"
-                          className="btn sm"
-                          onClick={() => setEditingTool(tool)}
+                          className="act-icon"
+                          onClick={() => onNavigate(`admin/tool-info:${tool.id}`)}
+                          title="View"
+                          aria-label={`View ${tool.name}`}
                         >
-                          Edit
+                          <Raw html={ICON_VIEW} />
                         </button>
                         <button
                           type="button"
-                          className="btn sm"
-                          style={{ color: 'var(--danger)' }}
-                          onClick={() => deleteTool(tool.id)}
+                          className="act-icon"
+                          onClick={() => setEditingTool(tool)}
+                          title="Edit"
+                          aria-label={`Edit ${tool.name}`}
                         >
-                          Delete
+                          <Raw html={ICON_EDIT} />
+                        </button>
+                        <button
+                          type="button"
+                          className="act-icon danger"
+                          onClick={() => deleteTool(tool.id)}
+                          title="Delete"
+                          aria-label={`Delete ${tool.name}`}
+                        >
+                          <Raw html={ICON_DELETE} />
                         </button>
                       </div>
                     </td>
@@ -1370,68 +1639,184 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
           </section>
         </div>
 
-        <div className="a-panel" hidden={tab !== 'features'}>
+        <div className="a-panel" hidden={tab !== 'bugs'}>
           <div className="a-head">
-            <h2>Upcoming features</h2>
-            <button type="button" className="btn primary" onClick={addFeature}>
-              <Raw html={SPARK} />
-              Add feature
-            </button>
+            <h2>Bug reports</h2>
+            <span className="badge-sm ok">
+              {bugList.filter((bug) => bug.status === 'resolved').length} resolved
+            </span>
           </div>
-          {featureList.length ? (
-            <table className="a-table">
-              <thead>
-                <tr>
-                  <th>Feature</th>
-                  <th>Tool</th>
-                  <th>Status</th>
-                  <th>Target</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {featureList.map((feature) => (
-                  <tr key={feature.id}>
-                    <td style={{ fontWeight: 700 }}>{feature.title}</td>
-                    <td>{feature.tool}</td>
-                    <td>
-                      <span
-                        className={`badge-sm ${
-                          feature.status === 'In progress' ? 'ok' : 'muted'
-                        }`}
-                      >
-                        {feature.status}
-                      </span>
-                    </td>
-                    <td>{feature.date}</td>
-                    <td>
-                      <div className="a-actions">
-                        <button
-                          type="button"
-                          className="btn sm"
-                          onClick={() => cycleFeature(feature.id)}
-                        >
-                          Cycle status
-                        </button>
-                        <button
-                          type="button"
-                          className="btn sm"
-                          style={{ color: 'var(--danger)' }}
-                          onClick={() => deleteFeature(feature.id)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <div className="empty">
-              <b>No upcoming features</b>Add one with the button above.
+          <div className="admin-bar">
+            <div className="admin-search">
+              <svg
+                className="s-ic"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
+              <input
+                id="bugSearch"
+                type="search"
+                placeholder="Search bugs..."
+                value={bugFilters.search}
+                onChange={(event) =>
+                  setBugFilters((current) => ({ ...current, search: event.target.value }))
+                }
+              />
             </div>
-          )}
+            <select
+              className="admin-filter"
+              aria-label="Filter by tool"
+              value={bugFilters.tool}
+              onChange={(event) =>
+                setBugFilters((current) => ({ ...current, tool: event.target.value }))
+              }
+            >
+              <option value="">All tools</option>
+              {[
+                { id: 'Hub', name: 'Hub' },
+                ...toolState.tools.map((tool) => ({ id: tool.name, name: tool.name })),
+              ].map((tool) => (
+                <option key={tool.id} value={tool.id}>
+                  {tool.name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="admin-filter"
+              aria-label="Filter by severity"
+              value={bugFilters.severity}
+              onChange={(event) =>
+                setBugFilters((current) => ({ ...current, severity: event.target.value }))
+              }
+            >
+              <option value="">All severities</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <select
+              className="admin-filter"
+              aria-label="Filter by status"
+              value={bugFilters.status}
+              onChange={(event) =>
+                setBugFilters((current) => ({ ...current, status: event.target.value }))
+              }
+            >
+              <option value="">All statuses</option>
+              <option value="open">Open</option>
+              <option value="progress">In progress</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </div>
+          <div id="bugsListAdmin">
+            {filteredBugs.length ? (
+              filteredBugs.map((bug) => (
+                <React.Fragment key={bug.id}>
+                  <div className="bug-row" data-bug-id={bug.id}>
+                    <span className="bug-id">{bug.id}</span>
+                    <div className="bug-info">
+                      <h4>{bug.title}</h4>
+                      <p>
+                        {bug.tool} &middot; {bug.reporter} &middot;{' '}
+                        {formatBugDate(bug.date)}
+                      </p>
+                    </div>
+                    <span className={`sev-badge ${bug.severity.toLowerCase()}`}>
+                      {bug.severity}
+                    </span>
+                    <button
+                      type="button"
+                      className={`bug-status ${bug.status}`}
+                      onClick={() => cycleBugStatus(bug.id)}
+                    >
+                      {bug.status === 'open'
+                        ? 'Open'
+                        : bug.status === 'progress'
+                          ? 'In progress'
+                          : 'Resolved'}
+                    </button>
+                    <button
+                      type="button"
+                      className="act-icon"
+                      onClick={() => toggleBugDetails(bug.id)}
+                      title="Expand details"
+                      aria-label={`Expand details for ${bug.id}`}
+                    >
+                      <Raw html={ICON_CHEVRON} />
+                    </button>
+                  </div>
+                  <div
+                    className="bug-detail"
+                    id={`bd-${bug.id}`}
+                    hidden={expandedBug !== bug.id}
+                  >
+                    <div className="bd-row">
+                      <span className="bd-label">Description</span>
+                      <span>{bug.desc}</span>
+                    </div>
+                    <div className="bd-row">
+                      <span className="bd-label">Reporter</span>
+                      <span>{bug.reporter}</span>
+                    </div>
+                    <div className="bd-row">
+                      <span className="bd-label">Tool</span>
+                      <span>{bug.tool}</span>
+                    </div>
+                    <div className="bd-row">
+                      <span className="bd-label">Reported</span>
+                      <span>{formatBugDate(bug.date)}</span>
+                    </div>
+                    <div className="bd-actions">
+                      <label htmlFor={`bug-sev-${bug.id}`}>Severity</label>
+                      <select
+                        id={`bug-sev-${bug.id}`}
+                        value={bug.severity}
+                        onChange={(event) =>
+                          updateBugField(bug.id, 'severity', event.target.value)
+                        }
+                      >
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                      </select>
+                      <label htmlFor={`bug-status-${bug.id}`}>Status</label>
+                      <select
+                        id={`bug-status-${bug.id}`}
+                        value={bug.status}
+                        onChange={(event) =>
+                          updateBugField(bug.id, 'status', event.target.value)
+                        }
+                      >
+                        <option value="open">Open</option>
+                        <option value="progress">In progress</option>
+                        <option value="resolved">Resolved</option>
+                      </select>
+                    </div>
+                  </div>
+                </React.Fragment>
+              ))
+            ) : (
+              <div
+                className="empty"
+                style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}
+              >
+                <Raw html={ICON_BUG_EMPTY} />
+                <b>No bugs match your filters</b>
+                <br />
+                Try adjusting your filters.
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

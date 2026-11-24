@@ -9,7 +9,7 @@ import {
   NoAccessModal,
 } from './hub/modals';
 import { Assistant } from './hub/Assistant';
-import { AdminView } from './hub/admin';
+import { AdminView, ToolInfoPage } from './hub/admin';
 import {
   BUG,
   CHAT,
@@ -739,7 +739,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (route === 'admin' && !user?.isAdmin) {
+    if ((route === 'admin' || route.startsWith('admin/tool-info:')) && !user?.isAdmin) {
       navigate('top');
     }
   }, [route, user?.isAdmin]);
@@ -902,6 +902,10 @@ export function App() {
   const article = articleId ? updates.find((u) => u.id === articleId) : null;
   const isAdminRoute =
     !!user?.isAdmin && (route === 'admin' || route === 'top' || !route);
+  const toolInfoId = route.startsWith('admin/tool-info:')
+    ? decodeURIComponent(route.slice('admin/tool-info:'.length))
+    : null;
+  const isToolInfoRoute = !!user?.isAdmin && !!toolInfoId;
 
   return (
     <>
@@ -955,7 +959,14 @@ export function App() {
 
       <main id="top">
         <div id="view">
-          {isAdminRoute ? (
+          {isToolInfoRoute ? (
+            <ToolInfoPage
+              user={user}
+              toolId={toolInfoId}
+              onNavigate={navigate}
+              toast={toast}
+            />
+          ) : isAdminRoute ? (
             <AdminView
               user={user}
               updatesCount={updates.length}
