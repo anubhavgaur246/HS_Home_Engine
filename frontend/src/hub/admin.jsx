@@ -381,10 +381,10 @@ function AddToolModal({ open, onClose, user, onAdded, toast }) {
                 <label>Description</label>
               </div>
               <label className="tool-image-field full">
-                <span>Tool image (optional)</span>
+                <span>Tool image or GIF (optional)</span>
                 <input
                   type="file"
-                  accept=".jpg,.jpeg,.png,.webp"
+                  accept=".jpg,.jpeg,.png,.webp,.gif"
                   onChange={selectImage}
                   disabled={busy}
                 />

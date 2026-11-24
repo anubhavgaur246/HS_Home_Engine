@@ -3,13 +3,14 @@ from uuid import uuid4
 
 from fastapi import HTTPException, UploadFile
 
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 MAX_IMAGE_SIZE = 10 * 1024 * 1024
 CONTENT_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".png": "image/png",
     ".webp": "image/webp",
+    ".gif": "image/gif",
 }
 TOOL_IMAGE_DIR = Path(__file__).resolve().parents[2] / "storage" / "tools" / "images"
 
@@ -20,6 +21,7 @@ def _validate_signature(extension: str, content: bytes) -> None:
         ".jpeg": content.startswith(b"\xff\xd8\xff"),
         ".png": content.startswith(b"\x89PNG\r\n\x1a\n"),
         ".webp": len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP",
+        ".gif": content.startswith((b"GIF87a", b"GIF89a")),
     }
     if not valid.get(extension, False):
         raise HTTPException(status_code=400, detail="File content does not match its image type")
