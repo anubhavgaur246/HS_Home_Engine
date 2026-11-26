@@ -23,6 +23,23 @@ USER_PAGE_SIZE = 20
 TEMPORARY_PASSWORD = "temporary_password"
 
 
+def require_authenticated_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> User:
+    from modules.auth.services import decode_access_token
+
+    claims = decode_access_token(credentials.credentials)
+    if claims.get("reset_password"):
+        raise HTTPException(status_code=403, detail="Password reset token cannot be used")
+
+    try:
+        user_id = int(claims.get("sub"))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=401, detail="Invalid access token") from exc
+
+    return User(id=user_id)
+
+
 def require_super_admin(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> User:

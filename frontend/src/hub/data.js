@@ -1,4 +1,19 @@
 export const HUB = { id: 'hub', name: 'Hub', sub: 'Digital Solutions Hub', accent: '#1C5BDB' };
+export const BUGS_CHANGED_EVENT = 'bugs:changed';
+
+const configuredApiOrigin = String(import.meta.env.VITE_API_ORIGIN || '').trim();
+const API_ORIGIN = (
+  configuredApiOrigin || (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '')
+).replace(/\/+$/, '');
+
+export const resolveMediaUrl = (url) => {
+  const value = String(url || '').trim();
+  if (!value) return '';
+  if (/^(?:https?:|data:|blob:)/i.test(value)) return value;
+  if (!API_ORIGIN || !value.startsWith('/')) return value;
+  const backendPath = value.startsWith('/api/') ? value.slice(4) : value;
+  return `${API_ORIGIN}${backendPath.startsWith('/') ? backendPath : `/${backendPath}`}`;
+};
 
 export const TOOLS = [];
 export const T = { hub: HUB };
@@ -30,7 +45,7 @@ export const mapApiTools = (apiTools = []) =>
       manual: tool.user_guide_url || '',
       demo: tool.video_url || '',
       desc: tool.description || '',
-      imageUrl: tool.image_url || '',
+      imageUrl: resolveMediaUrl(tool.image_url),
       features: [],
       enabled,
       soon: upcoming,
@@ -134,7 +149,7 @@ export const mapApiAnnouncements = (announcements = []) =>
       .split(/\n\s*\n/)
       .map((paragraph) => paragraph.trim())
       .filter(Boolean),
-    cover: announcement.image_url || null,
+    cover: resolveMediaUrl(announcement.image_url) || null,
     doc: announcement.document_url
       ? { name: 'Announcement attachment', size: '' }
       : null,

@@ -26,6 +26,7 @@ import {
   t12,
 } from './data';
 import { Raw } from './parts';
+import { apiFetch } from '../auth';
 
 const reduce =
   typeof window !== 'undefined' &&
@@ -1147,15 +1148,18 @@ export function BugModal({ open, onClose, user, onReport }) {
   const [sev, setSev] = useState('Medium');
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
-  const [shot, setShot] = useState(null);
   const [busy, setBusy] = useState(false);
   const [ticket, setTicket] = useState('');
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     if (open) {
       setTicket('');
       setErrors({});
+      setSubmitError('');
+      setSev('Medium');
+      setWhere('hub');
       if (user) setEmail(user.email);
     }
   }, [open, user]);
@@ -1168,17 +1172,43 @@ export function BugModal({ open, onClose, user, onReport }) {
     if (!desc.trim()) err.desc = true;
     setErrors(err);
     if (Object.keys(err).length) return;
+    if (!user?.token) {
+      setSubmitError('Please log in to report a bug.');
+      return;
+    }
+
+    setSubmitError('');
     setBusy(true);
-    await sleep(800);
-    setBusy(false);
-    const tid = 'BUG-' + String(Math.floor(1000 + Math.random() * 9000));
-    setTicket(tid);
-    onReport?.(tid, sev, T[where].name, email.trim());
-    setTitle('');
-    setDesc('');
-    setShot(null);
-    setSev('Medium');
-    setWhere('hub');
+    try {
+      const response = await apiFetch('/api/bugs', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          requestor_email: email.trim(),
+          subject: title.trim(),
+          issue_details: desc.trim(),
+          tool: T[where]?.name || 'Hub',
+          severity: sev,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success === false) {
+        throw new Error(result?.error || result?.message || result?.detail || 'Unable to send bug report.');
+      }
+      const tid = result?.data?.id;
+      if (!tid) throw new Error('Bug report was sent but no ticket ID was returned.');
+      setTicket(tid);
+      onReport?.(tid, sev, T[where]?.name, email.trim());
+      setTitle('');
+      setDesc('');
+    } catch (error) {
+      setSubmitError(error.message || 'Unable to send bug report.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -1231,18 +1261,9 @@ export function BugModal({ open, onClose, user, onReport }) {
               <label>What happened, and what did you expect?</label>
               <p className="err">Describe the problem.</p>
             </div>
-            <div className="full">
-              <span className="lbl">Screenshot (optional)</span>
-              <Drop
-                accept="image/*"
-                kind="image"
-                defaultValue={['Add a screenshot', 'Helps us find it faster']}
-                value={shot}
-                onChange={setShot}
-              />
-            </div>
+            <div className={`form-error${submitError ? ' show' : ''}`} role="alert">{submitError}</div>
             <div className="form-foot">
-              <small>Page and browser details are attached automatically.</small>
+              <small>We’ll follow up at the email above.</small>
               <button className={`btn primary${busy ? ' loading' : ''}`} style={{ minHeight: 52, padding: '0 26px' }} type="submit" disabled={busy}>
                 <span className="spinner"></span>
                 <span className="btn-label">Send report</span>

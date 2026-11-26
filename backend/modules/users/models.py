@@ -11,6 +11,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from core.database import Base
+from modules.bugs.models import Bugs
 from shared.enums import RoleType
 
 
@@ -59,18 +60,6 @@ class User(Base):
         onupdate=func.now(),
     )
     deleted_at = Column(DateTime(timezone=True), nullable=True)
-
-
-class Bugs(Base):
-    __tablename__ = "Bugs"
-
-    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    requestor_email = Column(String(255), nullable=True)
-    subject = Column(Text, nullable=True)
-    issue_details = Column(Text, nullable=True)
-    created_at = Column(DateTime, server_default=func.now(), nullable=True)
-    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=True)
-    deleted_at = Column(DateTime, nullable=True)
 
 
 class DemoQueries(Base):

@@ -46,6 +46,16 @@ const reduce =
   window.matchMedia &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const toolBaseUrl = (url) => {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  try {
+    return new URL(raw).origin;
+  } catch (error) {
+    return raw.replace(/\/+$/, '');
+  }
+};
+
 const ROLE_LABEL = {
   SUPER_ADMIN: 'Super admin',
   ADMIN: 'Admin',
@@ -346,12 +356,79 @@ export function App() {
       toast(`No app URL configured for ${t.name}`);
       return;
     }
-    window.open(t.url, '_blank', 'noopener');
-    toast(`Opening ${t.name} in a new tab`);
+    launchWithSso(id);
   };
 
   const tryOpen = (id) => tryOpenFor(user, id);
   const toggleNotify = (id) => toggleNotifyFor(user, id);
+
+  const launchWithSso = async (id) => {
+    const t = T[id];
+    if (!t || id === 'hub') return;
+    if (!user?.token) {
+      openLogin(id);
+      return;
+    }
+    if (isTokenExpired(user.token)) {
+      expireSession();
+      return;
+    }
+    const toolUrl = toolBaseUrl(t.url);
+    if (!toolUrl) {
+      toast(`No app URL configured for ${t.name}`);
+      return;
+    }
+
+    toast(`Authenticating ${t.name}...`);
+    try {
+      const encodedToken = encodeURIComponent(user.token);
+      const response = await fetch(
+        `${toolUrl}/api/auth/sso/authenticate/${encodedToken}`,
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            Accept: 'application/json',
+          },
+        }
+      );
+      const text = await response.text();
+      let result = {};
+      if (text) {
+        try {
+          result = JSON.parse(text);
+        } catch (e) {
+          result = {};
+        }
+      }
+      if (response.status >= 400 && response.status < 500) {
+        toast('You are not authorized for this tool');
+        return;
+      }
+      if (!response.ok || result?.success === false || result?.status === 'error') {
+        throw new Error(responseError(result, `Login failed (${response.status})`));
+      }
+
+      const data = result?.data || result || {};
+      const redirectUrl = data.redirect_url || data.redirectUrl;
+      let redirectBase = '';
+      if (redirectUrl) {
+        try {
+          redirectBase = new URL(String(redirectUrl), toolUrl).toString();
+        } catch (e) {
+          redirectBase = String(redirectUrl);
+        }
+      }
+      const target = redirectBase
+        ? `${redirectBase.replace(/\/+$/, '')}/${encodedToken}`
+        : toolUrl;
+      const displayName = data.name || data.username || user.name;
+      toast(`Login completed${displayName ? ` as ${displayName}` : ''}. Opening ${t.name}...`);
+      window.location.assign(target);
+    } catch (error) {
+      toast(error.message || `Unable to authenticate ${t.name}`);
+    }
+  };
 
   const finishLogin = (u, p) => {
     if (u.isAdmin) {
@@ -1001,7 +1078,7 @@ export function App() {
               onOpen={tryOpen}
               onNotify={toggleNotify}
               onRes={(label) => toast(`Opening ${label} in a new tab`)}
-              onLaunch={(id) => toast(`Opening ${T[id]?.name || 'tool'} in a new tab`)}
+              onLaunch={launchWithSso}
               onPost={openPost}
               onAsk={askAssistant}
               toolTab={toolTab}

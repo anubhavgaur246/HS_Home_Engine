@@ -136,9 +136,10 @@ export function ToolCard({
         className="btn accent"
         tabIndex={clone ? -1 : undefined}
         href={t.url}
-        target="_blank"
-        rel="noopener"
-        onClick={() => onLaunch(t.id)}
+        onClick={(event) => {
+          event.preventDefault();
+          onLaunch(t.id);
+        }}
       >
         Open {t.name.split(' ')[0]}
         <Raw html={EXT} />
@@ -205,8 +206,17 @@ export function ToolCard({
   return (
     <article
       className={`tool-card ${cls}`}
-      style={{ '--accent': t.accent, animationDelay: `${clone ? 0 : index * 70}ms` }}
+      style={{
+        '--accent': t.accent,
+        animationDelay: `${clone ? 0 : index * 70}ms`,
+        cursor: access ? 'pointer' : undefined,
+      }}
       aria-hidden={clone ? 'true' : undefined}
+      onClick={(event) => {
+        if (!access) return;
+        if (event.target.closest('a, button, input, select, textarea')) return;
+        onLaunch(t.id);
+      }}
       onPointerMove={(e) => {
         if (reduce || !finePointer || e.buttons) return;
         if (e.currentTarget.closest('.car-viewport')?.classList.contains('dragging')) return;
@@ -224,7 +234,11 @@ export function ToolCard({
       }}
     >
       <div className="tc-cover">
-        <Raw html={ILLO[t.iconKey || t.id] || ILLO.hub} />
+        {t.imageUrl ? (
+          <img className="tc-cover-img" src={t.imageUrl} alt="" />
+        ) : (
+          <Raw html={ILLO[t.iconKey || t.id] || ILLO.hub} />
+        )}
         <div className="tc-badges">
           {t.isNew ? (
             <span className="new-badge">

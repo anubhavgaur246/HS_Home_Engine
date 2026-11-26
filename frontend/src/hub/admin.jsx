@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './modals';
 import { ICONS, SPARK } from './icons';
-import { TOOLS, setApiTools } from './data';
+import { BUGS_CHANGED_EVENT, TOOLS, setApiTools } from './data';
 import { Raw } from './parts';
 import { apiFetch } from '../auth';
 
@@ -29,15 +29,6 @@ const ICON_GUIDE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_DEMO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
 const ICON_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
 const ICON_BUG_EMPTY = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:12px"><circle cx="12" cy="12" r="10"/><path d="M8 15h8M9 9h.01M15 9h.01"/></svg>';
-
-const DEMO_BUGS = [
-  { id: 'BUG-3401', tool: 'Teamsphere', title: 'Dashboard fails to load on Firefox', reporter: 'rahul.mehta@highspring.demo', severity: 'High', status: 'open', date: '2026-11-14', desc: 'The PMO dashboard shows a blank white screen on Firefox 120+. Chrome and Edge work fine.' },
-  { id: 'BUG-3392', tool: 'HAT', title: 'Rubric score not saved after edit', reporter: 'kavya.iyer@highspring.demo', severity: 'Medium', status: 'progress', date: '2026-11-10', desc: 'When editing an existing rubric score, clicking Save shows the toast but the value reverts on page refresh.' },
-  { id: 'BUG-3380', tool: 'Staffing', title: 'Calendar sync duplicates events', reporter: 'anil.kumar@highspring.demo', severity: 'High', status: 'open', date: '2026-11-07', desc: 'Outlook calendar sync creates duplicate interview slots when re-syncing within the same day.' },
-  { id: 'BUG-3371', tool: 'Hub', title: 'Dark mode toggle resets on reload', reporter: 'sara.patel@highspring.demo', severity: 'Low', status: 'resolved', date: '2026-11-03', desc: 'Switching to dark mode and refreshing the page reverts to light mode. LocalStorage key is set but not read on init.' },
-  { id: 'BUG-3365', tool: 'Performance', title: 'Scorecard PDF export cuts off names', reporter: 'rahul.mehta@highspring.demo', severity: 'Medium', status: 'open', date: '2026-10-29', desc: 'Exporting a scorecard to PDF truncates candidate names longer than 30 characters in the header row.' },
-  { id: 'BUG-3358', tool: 'HAT', title: 'Filter dropdown empty after clearing search', reporter: 'kavya.iyer@highspring.demo', severity: 'Low', status: 'resolved', date: '2026-10-25', desc: 'Using the search bar then clearing it causes the role filter dropdown to show no options until page refresh.' },
-];
 
 const iso = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
@@ -851,7 +842,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [bugList, setBugList] = useState(() => DEMO_BUGS.map((bug) => ({ ...bug })));
+  const [bugList, setBugList] = useState([]);
   const [bugFilters, setBugFilters] = useState({
     search: '',
     tool: '',
@@ -960,10 +951,29 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     }
   }, []);
 
+  const loadBugs = useCallback(async () => {
+    try {
+      const response = await apiFetch(`${API_BASE}/bugs`, {
+        headers: authHeaders(user?.token),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success === false) {
+        throw new Error(errText(result, 'Unable to load bugs.'));
+      }
+      setBugList(Array.isArray(result?.data) ? result.data : []);
+    } catch (error) {
+      setBugList([]);
+      toastRef.current?.(error.message || 'Unable to load bugs.');
+    }
+  }, [user?.token]);
+
   useEffect(() => {
     loadUsers();
     loadTools();
-  }, [loadUsers, loadTools]);
+    loadBugs();
+    window.addEventListener(BUGS_CHANGED_EVENT, loadBugs);
+    return () => window.removeEventListener(BUGS_CHANGED_EVENT, loadBugs);
+  }, [loadUsers, loadTools, loadBugs]);
 
   const allUsers = useMemo(
     () => [
@@ -1118,24 +1128,39 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     });
   }, [bugList, bugFilters]);
 
-  const cycleBugStatus = (id) => {
-    const statuses = ['open', 'progress', 'resolved'];
-    setBugList((current) =>
-      current.map((bug) => {
-        if (bug.id !== id) return bug;
-        const next = statuses[(statuses.indexOf(bug.status) + 1) % statuses.length];
-        toast?.(`${bug.id}: ${next === 'open' ? 'Open' : next === 'progress' ? 'In progress' : 'Resolved'}`);
-        return { ...bug, status: next };
-      })
-    );
+  const patchBug = async (id, patch, message) => {
+    const bugId = String(id).replace(/^BUG-/, '');
+    try {
+      const response = await apiFetch(`${API_BASE}/bugs/${encodeURIComponent(bugId)}`, {
+        method: 'PATCH',
+        headers: {
+          ...authHeaders(user?.token),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(patch),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success === false) {
+        throw new Error(errText(result, 'Unable to update bug.'));
+      }
+      await loadBugs();
+      toast?.(message);
+      return true;
+    } catch (error) {
+      toast?.(error.message || 'Unable to update bug.');
+      return false;
+    }
   };
 
-  const updateBugField = (id, key, value) => {
-    setBugList((current) =>
-      current.map((bug) => (bug.id === id ? { ...bug, [key]: value } : bug))
-    );
-    toast?.(`${id} ${key}: ${value}`);
+  const cycleBugStatus = (bug) => {
+    const statuses = ['open', 'progress', 'resolved'];
+    const next = statuses[(statuses.indexOf(bug.status) + 1) % statuses.length];
+    const label = next === 'open' ? 'Open' : next === 'progress' ? 'In progress' : 'Resolved';
+    return patchBug(bug.id, { status: next }, `${bug.id}: ${label}`);
   };
+
+  const updateBugField = (bug, key, value) =>
+    patchBug(bug.id, { [key]: value }, `${bug.id} ${key}: ${value}`);
 
   const toggleBugDetails = (id) => {
     setExpandedBug((current) => (current === id ? null : id));
@@ -1700,6 +1725,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               }
             >
               <option value="">All severities</option>
+              <option value="Blocker">Blocker</option>
               <option value="High">High</option>
               <option value="Medium">Medium</option>
               <option value="Low">Low</option>
@@ -1737,7 +1763,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                     <button
                       type="button"
                       className={`bug-status ${bug.status}`}
-                      onClick={() => cycleBugStatus(bug.id)}
+                      onClick={() => cycleBugStatus(bug)}
                     >
                       {bug.status === 'open'
                         ? 'Open'
@@ -1782,9 +1808,10 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                         id={`bug-sev-${bug.id}`}
                         value={bug.severity}
                         onChange={(event) =>
-                          updateBugField(bug.id, 'severity', event.target.value)
+                          updateBugField(bug, 'severity', event.target.value)
                         }
                       >
+                        <option value="Blocker">Blocker</option>
                         <option value="High">High</option>
                         <option value="Medium">Medium</option>
                         <option value="Low">Low</option>
@@ -1794,7 +1821,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                         id={`bug-status-${bug.id}`}
                         value={bug.status}
                         onChange={(event) =>
-                          updateBugField(bug.id, 'status', event.target.value)
+                          updateBugField(bug, 'status', event.target.value)
                         }
                       >
                         <option value="open">Open</option>
