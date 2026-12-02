@@ -54,6 +54,18 @@ const toolBaseUrl = (url) => {
   }
 };
 
+const DIRECT_REDIRECT_TOOL_NAMES = new Set([
+  'hiringassessmenttool',
+  'hiringassesmenttool',
+]);
+
+const isDirectRedirectTool = (tool) =>
+  DIRECT_REDIRECT_TOOL_NAMES.has(
+    String(tool?.name || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+  );
+
 const ROLE_LABEL = {
   SUPER_ADMIN: 'Super admin',
   ADMIN: 'Admin',
@@ -365,6 +377,16 @@ export function App() {
     }
     if (isTokenExpired(activeUser.token)) {
       expireSession();
+      return;
+    }
+    if (isDirectRedirectTool(t)) {
+      const directUrl = String(t.url || '').trim();
+      if (!directUrl) {
+        toast(`No app URL configured for ${t.name}`);
+        return;
+      }
+      toast(`Opening ${t.name}...`);
+      window.location.assign(directUrl);
       return;
     }
     const toolUrl = toolBaseUrl(t.url);
