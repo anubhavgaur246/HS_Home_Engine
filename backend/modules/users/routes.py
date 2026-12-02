@@ -17,6 +17,7 @@ from .services import (
     create_admin_service,
     create_home_user_service,
     create_tool_service,
+    delete_tool_service,
     delete_user_service,
     list_non_teamsphere_users_service,
     list_teamsphere_users_service,
@@ -303,6 +304,31 @@ def create_tool(
             success=True,
             status_code=201,
             message=ResponseMessageConstants.TOOL_CREATED,
+            data=data,
+            error=None,
+        )
+    except HTTPException as exc:
+        return generic_json_response(
+            success=False,
+            status_code=exc.status_code,
+            message=str(exc.detail),
+            data=None,
+            error=str(exc.detail),
+        )
+
+
+@router.delete("/tools/{tool_id}")
+def delete_tool(
+    tool_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_super_admin),
+):
+    try:
+        data = delete_tool_service(db, tool_id)
+        return generic_json_response(
+            success=True,
+            status_code=200,
+            message=ResponseMessageConstants.TOOL_DELETED,
             data=data,
             error=None,
         )

@@ -174,7 +174,14 @@ function ToolEditModal({ open, tool, onClose, onSave }) {
   }, [open, tool]);
 
   const set = (key) => (value) => {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      if (value) {
+        if (key === 'is_product_live') next.is_upcoming = false;
+        if (key === 'is_upcoming') next.is_product_live = false;
+      }
+      return next;
+    });
     if (error) setError('');
   };
 
@@ -194,7 +201,7 @@ function ToolEditModal({ open, tool, onClose, onSave }) {
       video_url: form.video_url.trim() || null,
       image_url: form.image_url || null,
       poc_id: poc ? Number(poc) : null,
-      is_product_live: !!form.is_product_live,
+      is_product_live: !!form.is_product_live && !form.is_upcoming,
       is_upcoming: !!form.is_upcoming,
     };
     if (payload.poc_id !== null && Number.isNaN(payload.poc_id)) {
@@ -291,7 +298,14 @@ function AddToolModal({ open, onClose, user, onAdded, toast }) {
   const [invalid, setInvalid] = useState({});
 
   const set = (key) => (value) => {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      if (value) {
+        if (key === 'is_product_live') next.is_upcoming = false;
+        if (key === 'is_upcoming') next.is_product_live = false;
+      }
+      return next;
+    });
     if (invalid[key]) {
       setInvalid((current) => ({ ...current, [key]: false }));
     }
@@ -344,7 +358,7 @@ function AddToolModal({ open, onClose, user, onAdded, toast }) {
         poc_id: poc ? Number(poc) : null,
         description: form.description.trim() || null,
         image_url: imageUrl,
-        is_product_live: !!form.is_product_live,
+        is_product_live: !!form.is_product_live && !form.is_upcoming,
         is_upcoming: !!form.is_upcoming,
       };
       const response = await apiFetch(`${API_BASE}/tools`, {
@@ -473,6 +487,25 @@ const EMPTY_USER = {
   lead: '',
 };
 const CREATABLE_ROLES = ['USER', 'ADMIN', 'MANAGER', 'LEAD', 'CO_LEAD', 'HR', 'TA'];
+const EDITABLE_USER_FIELDS = [
+  'first_name',
+  'last_name',
+  'level',
+  'team',
+  'programme_name',
+  'projectname',
+  'manager',
+  'lead',
+];
+
+const editFormFromEntry = (entry) => {
+  const raw = entry?.raw || {};
+  return {
+    email: raw.hs_email_id || entry?.email || '',
+    role: entry?.rawRole || 'USER',
+    ...Object.fromEntries(EDITABLE_USER_FIELDS.map((key) => [key, raw[key] || ''])),
+  };
+};
 
 function AddUserModal({ open, onClose, user, onAdded, toast }) {
   const [form, setForm] = useState(EMPTY_USER);
@@ -648,6 +681,150 @@ function AddUserModal({ open, onClose, user, onAdded, toast }) {
   );
 }
 
+function EditUserModal({ open, entry, user, onClose, onSaved }) {
+  const [form, setForm] = useState(() => editFormFromEntry(entry));
+  const [success, setSuccess] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [invalid, setInvalid] = useState({});
+
+  const set = (key) => (value) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    if (invalid[key]) {
+      setInvalid((current) => ({ ...current, [key]: false }));
+    }
+    if (error) setError('');
+  };
+
+  useEffect(() => {
+    if (open && entry) {
+      setForm(editFormFromEntry(entry));
+      setSuccess('');
+      setError('');
+      setInvalid({});
+    }
+  }, [open, entry]);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const email = String(form.email || '').trim();
+    if (!email) {
+      setInvalid({ email: true });
+      return;
+    }
+
+    const optional = (key) => String(form[key] || '').trim() || null;
+    const payload = {
+      hs_email_id: email,
+      role: form.role,
+      ...Object.fromEntries(EDITABLE_USER_FIELDS.map((key) => [key, optional(key)])),
+    };
+
+    setBusy(true);
+    try {
+      if (entry?.apiUser) {
+        const response = await apiFetch(`${API_BASE}/users/${entry.id}`, {
+          method: 'PATCH',
+          headers: { ...authHeaders(user?.token), 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result?.success === false) {
+          throw new Error(errText(result, 'Unable to update this user.'));
+        }
+      }
+      setSuccess(`${email} has been updated.`);
+      await onSaved({
+        ...entry,
+        name: `${payload.first_name || ''} ${payload.last_name || ''}`.trim() || email,
+        email,
+        role: ROLE_LABEL[form.role] || form.role,
+        rawRole: form.role,
+        project: payload.projectname || payload.team || '—',
+        level: payload.level || '—',
+        raw: { ...entry?.raw, ...payload, hs_email_id: email },
+      });
+    } catch (submitError) {
+      setError(submitError.message || 'Unable to update this user.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} className="add-user-modal" labelledBy="euTitle">
+      {success ? (
+        <div className="success show" role="status">
+          <svg className="check-anim" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="32" />
+            <path d="M20 33l8 8 16-17" />
+          </svg>
+          <h2>User updated</h2>
+          <p className="lead">{success}</p>
+          <button className="btn" type="button" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      ) : (
+        <>
+          <h2 id="euTitle">Edit user</h2>
+          <p className="lead">Update the details for {entry?.name || entry?.email}. Email and role are required.</p>
+          {error ? (
+            <div className="form-error show" role="alert" style={{ marginBottom: 14 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v5M12 16.5v.5" />
+              </svg>
+              {error}
+            </div>
+          ) : null}
+          <form onSubmit={submit} noValidate>
+            <div className="user-form">
+              <Field
+                label="Email Address *"
+                type="email"
+                value={form.email}
+                onChange={set('email')}
+                required
+                invalid={invalid.email}
+              />
+              <SelectField
+                label="Role *"
+                value={form.role}
+                onChange={set('role')}
+                options={CREATABLE_ROLES}
+                required
+              />
+              <Field label="First name" value={form.first_name} onChange={set('first_name')} />
+              <Field label="Last name" value={form.last_name} onChange={set('last_name')} />
+              <Field label="Level" value={form.level} onChange={set('level')} />
+              <Field label="Team" value={form.team} onChange={set('team')} />
+              <Field label="Programme name" value={form.programme_name} onChange={set('programme_name')} />
+              <Field label="Project name" value={form.projectname} onChange={set('projectname')} />
+              <Field label="Manager" value={form.manager} onChange={set('manager')} />
+              <Field label="Lead" value={form.lead} onChange={set('lead')} />
+            </div>
+            <div className="form-foot" style={{ marginTop: 20 }}>
+              <button className="btn" type="button" onClick={onClose}>
+                Cancel
+              </button>
+              <button
+                className={`btn primary${busy ? ' loading' : ''}`}
+                type="submit"
+                disabled={busy}
+                style={{ minHeight: 52, padding: '0 28px' }}
+              >
+                <span className="spinner" />
+                <span className="btn-label">Save changes</span>
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+    </Modal>
+  );
+}
+
 export function ToolInfoPage({ user, toolId, onNavigate, toast }) {
   const [tool, setTool] = useState(() => findToolByIdOrName(TOOLS, toolId));
   const [config, setConfig] = useState({});
@@ -694,10 +871,26 @@ export function ToolInfoPage({ user, toolId, onNavigate, toast }) {
     await loadTool();
   };
 
-  const deleteTool = () => {
+  const deleteTool = async () => {
     if (!tool || !window.confirm(`Delete ${tool.name}?`)) return;
-    toast?.(`${tool?.name || 'Tool'} deleted`);
-    onNavigate('admin');
+    if (!user?.token || !tool.apiId) {
+      toast?.('Unable to delete this tool.');
+      return;
+    }
+    try {
+      const response = await apiFetch(`${API_BASE}/tools/${tool.apiId}`, {
+        method: 'DELETE',
+        headers: authHeaders(user.token),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success === false) {
+        throw new Error(errText(result, 'Unable to delete this tool.'));
+      }
+      toast?.(`${tool.name} deleted`);
+      onNavigate('admin');
+    } catch (error) {
+      toast?.(error.message || 'Unable to delete this tool.');
+    }
   };
 
   if (!tool) {
@@ -855,6 +1048,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     configs: configsFromTools(TOOLS),
   }));
   const [addUserOpen, setAddUserOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
   const [addToolOpen, setAddToolOpen] = useState(false);
   const [editingTool, setEditingTool] = useState(null);
   const toastRef = useRef(toast);
@@ -1022,7 +1216,11 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
             ...authHeaders(user.token),
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ is_product_live: enabled }),
+          body: JSON.stringify(
+            enabled
+              ? { is_product_live: true, is_upcoming: false }
+              : { is_product_live: false }
+          ),
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result?.success === false) {
@@ -1046,18 +1244,36 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     toast?.(`${tool?.name || 'Tool'}${enabled ? ' enabled' : ' disabled'}`);
   };
 
-  const deleteTool = (id) => {
+  const deleteTool = async (id) => {
     const tool = toolState.tools.find((entry) => entry.id === id);
     if (!tool || !window.confirm(`Delete ${tool.name}?`)) return;
-    setToolState((current) => {
-      const configs = { ...current.configs };
-      delete configs[id];
-      return {
-        tools: current.tools.filter((entry) => entry.id !== id),
-        configs,
-      };
-    });
-    toast?.('Tool deleted');
+
+    if (user?.token && tool.apiId) {
+      try {
+        const response = await apiFetch(`${API_BASE}/tools/${tool.apiId}`, {
+          method: 'DELETE',
+          headers: authHeaders(user.token),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result?.success === false) {
+          throw new Error(errText(result, 'Unable to delete this tool.'));
+        }
+        await loadTools();
+      } catch (error) {
+        toast?.(error.message || 'Unable to delete this tool.');
+        return;
+      }
+    } else {
+      setToolState((current) => {
+        const configs = { ...current.configs };
+        delete configs[id];
+        return {
+          tools: current.tools.filter((entry) => entry.id !== id),
+          configs,
+        };
+      });
+    }
+    toast?.(`${tool.name} deleted`);
   };
 
   const saveTool = async (payload) => {
@@ -1198,6 +1414,15 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     await loadUsers();
   };
 
+  const saveEditedUser = (updated) => {
+    setNonTeamsphereUsers((current) =>
+      current.map((item) =>
+        item.id === updated.id ? { ...item, ...updated, source: 'OTHER' } : item
+      )
+    );
+    toast?.('User updated');
+  };
+
   const renderUserRows = (list, emptyText, showActions = true) => {
     const colSpan = showActions ? 8 : 7;
     if (usersLoading) {
@@ -1244,15 +1469,29 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         {showActions ? (
           <td>
             <div className="a-actions">
-              <button
-                type="button"
-                className="act-icon"
-                title="Edit"
-                aria-label={`Edit ${entry.name}`}
-              >
-                <Raw html={ICON_EDIT} />
-              </button>
-              {entry.rawRole !== 'SUPER_ADMIN' ? (
+              {entry.source === 'TEAMSPHERE' ? (
+                <span className="act-tip" data-tooltip="Teamsphere users cannot be edited">
+                  <button
+                    type="button"
+                    className="act-icon"
+                    disabled
+                    aria-label={`${entry.name} cannot be edited`}
+                  >
+                    <Raw html={ICON_EDIT} />
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="act-icon"
+                  onClick={() => setEditingUser(entry)}
+                  title="Edit"
+                  aria-label={`Edit ${entry.name}`}
+                >
+                  <Raw html={ICON_EDIT} />
+                </button>
+              )}
+              {entry.source !== 'TEAMSPHERE' && entry.rawRole !== 'SUPER_ADMIN' ? (
                 <button
                   type="button"
                   className="act-icon danger"
@@ -1853,6 +2092,13 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         user={user}
         onAdded={addLocalUser}
         toast={toast}
+      />
+      <EditUserModal
+        open={!!editingUser}
+        entry={editingUser}
+        user={user}
+        onClose={() => setEditingUser(null)}
+        onSaved={saveEditedUser}
       />
       <AddToolModal
         open={addToolOpen}

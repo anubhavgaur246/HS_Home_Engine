@@ -8,11 +8,9 @@ import {
   BugModal,
   NoAccessModal,
 } from './hub/modals';
-import { Assistant } from './hub/Assistant';
 import { AdminView, ToolInfoPage } from './hub/admin';
 import {
   BUG,
-  CHAT,
   DOC,
   ICONS,
   MEGA,
@@ -166,7 +164,6 @@ export function App() {
     }
   });
   const [searchQuery, setSearchQuery] = useState('');
-  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [pathname, setPathname] = useState(() => window.location.pathname);
   const [authLink, setAuthLink] = useState(readAuthLink);
   const [adminSection, setAdminSection] = useState('all');
@@ -210,8 +207,6 @@ export function App() {
   const [modal, setModal] = useState(() => (authLink ? 'login' : null));
   const [pendingTool, setPendingTool] = useState(null);
   const [naTool, setNaTool] = useState(null);
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [assistantAsk, setAssistantAsk] = useState(null);
   const [toolTab, setToolTab] = useState('ready');
   const [filters, setFilters] = useState({ tool: 'all', from: '', to: '' });
   const [toasts, setToasts] = useState([]);
@@ -240,7 +235,6 @@ export function App() {
     setPendingTool(null);
     setEditingPost(null);
     setAuthLink(null);
-    setAssistantOpen(false);
     setModal('login');
     toast('Your session expired. Please log in again.');
   };
@@ -362,14 +356,14 @@ export function App() {
   const tryOpen = (id) => tryOpenFor(user, id);
   const toggleNotify = (id) => toggleNotifyFor(user, id);
 
-  const launchWithSso = async (id) => {
+  const launchWithSso = async (id, activeUser = user) => {
     const t = T[id];
     if (!t || id === 'hub') return;
-    if (!user?.token) {
+    if (!activeUser?.token) {
       openLogin(id);
       return;
     }
-    if (isTokenExpired(user.token)) {
+    if (isTokenExpired(activeUser.token)) {
       expireSession();
       return;
     }
@@ -381,11 +375,11 @@ export function App() {
 
     toast(`Authenticating ${t.name}...`);
     try {
-      const encodedToken = encodeURIComponent(user.token);
+      const encodedToken = encodeURIComponent(activeUser.token);
       const response = await fetch(
         `${toolUrl}/api/auth/sso/authenticate/${encodedToken}`,
         {
-          method: 'GET',
+          method: 'POST',
           credentials: 'include',
           headers: {
             Accept: 'application/json',
@@ -422,7 +416,7 @@ export function App() {
       const target = redirectBase
         ? `${redirectBase.replace(/\/+$/, '')}/${encodedToken}`
         : toolUrl;
-      const displayName = data.name || data.username || user.name;
+      const displayName = data.name || data.username || activeUser.name;
       toast(`Login completed${displayName ? ` as ${displayName}` : ''}. Opening ${t.name}...`);
       window.location.assign(target);
     } catch (error) {
@@ -431,27 +425,30 @@ export function App() {
   };
 
   const finishLogin = (u, p) => {
+    const t = p && p !== 'hub' ? T[p] : null;
+    if (t) {
+      if (t.soon) {
+        navigate('top');
+        toggleNotifyFor(u, p);
+      } else if (t.inactive) {
+        navigate('top');
+        toast(`${t.name} is currently inactive`);
+      } else if (t.url) {
+        toast(`Logged in. Opening ${t.name}...`);
+        launchWithSso(p, u);
+      } else {
+        navigate('top');
+        toast(`Logged in as ${u.name}`);
+      }
+      return;
+    }
     if (u.isAdmin) {
       navigate('admin');
       toast(`Logged in as ${u.name}, ${u.role}`);
       return;
     }
     navigate('top');
-    if (p) {
-      const t = T[p];
-      if (t?.soon) {
-        toggleNotifyFor(u, p);
-      } else if (t?.url) {
-        toast(`Logged in. ${t.name} is ready.`, {
-          label: `Open ${t.name}`,
-          href: t.url,
-        });
-      } else {
-        toast(`Logged in as ${u.name}`);
-      }
-    } else {
-      toast(`Logged in as ${u.name}`);
-    }
+    toast(`Logged in as ${u.name}`);
   };
 
   const handleLogin = async (email, password) => {
@@ -488,7 +485,7 @@ export function App() {
       setUser(u);
       const p = pendingTool;
       setPendingTool(null);
-      return { ok: true, afterLogin: () => finishLogin(u, p) };
+      return { ok: true, pendingTool: p, afterLogin: () => finishLogin(u, p) };
     } catch (e) {
       return { ok: false, error: 'Unable to sign in. Please check your connection and try again.' };
     }
@@ -535,7 +532,7 @@ export function App() {
       setUser(u);
       const p = pendingTool;
       setPendingTool(null);
-      return { ok: true, afterLogin: () => finishLogin(u, p) };
+      return { ok: true, pendingTool: p, afterLogin: () => finishLogin(u, p) };
     } catch (e) {
       return { ok: false, error: 'Unable to reset your password. Please try again.' };
     }
@@ -589,7 +586,7 @@ export function App() {
       setUser(u);
       const p = pendingTool;
       setPendingTool(null);
-      return { ok: true, afterLogin: () => finishLogin(u, p) };
+      return { ok: true, pendingTool: p, afterLogin: () => finishLogin(u, p) };
     } catch (e) {
       return { ok: false, error: 'Unable to update your password. Please try again.' };
     }
@@ -823,7 +820,6 @@ export function App() {
 
   useEffect(() => {
     const isHome = !route || route === 'top';
-    document.documentElement.classList.toggle('onepage', isHome && !user);
     if (!isHome) window.scrollTo(0, 0);
   }, [route, user]);
 
@@ -839,7 +835,6 @@ export function App() {
     const onKey = (e) => {
       if (e.key === 'Escape') {
         setModal(null);
-        setAssistantOpen(false);
       }
     };
     document.addEventListener('keydown', onKey);
@@ -866,11 +861,6 @@ export function App() {
     document.addEventListener('pointerdown', handler);
     return () => document.removeEventListener('pointerdown', handler);
   }, []);
-
-  const askAssistant = (q) => {
-    setAssistantOpen(true);
-    setAssistantAsk({ q, id: Date.now() });
-  };
 
   const searchIndex = useMemo(() => {
     const I = [];
@@ -940,13 +930,6 @@ export function App() {
         `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MOON}</svg>`,
         'dark light theme mode',
         () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
-      ],
-      [
-        'Ask the hub assistant',
-        'Questions about tools and access',
-        CHAT,
-        'help assistant support question',
-        () => setAssistantOpen(true),
       ],
     ];
     if (!user) {
@@ -1025,11 +1008,9 @@ export function App() {
         onDemo={() => setModal('demo')}
         onPost={openPost}
         onNews={() => navigate('whats-new')}
-        onAdmin={() => navigate('admin')}
         query={query}
         setQuery={setQuery}
         searchIndex={searchIndex}
-        onAsk={askAssistant}
       />
 
       <NewsBar updates={updates} onOpenNews={() => navigate('whats-new')} />
@@ -1080,7 +1061,6 @@ export function App() {
               onRes={(label) => toast(`Opening ${label} in a new tab`)}
               onLaunch={launchWithSso}
               onPost={openPost}
-              onAsk={askAssistant}
               toolTab={toolTab}
               setToolTab={setToolTab}
               onNavigate={navigate}
@@ -1125,20 +1105,6 @@ export function App() {
           toast(`Access request sent for ${T[naTool].name}`);
         }}
       />
-      <Assistant
-        open={assistantOpen}
-        onOpen={() => setAssistantOpen(true)}
-        onClose={() => setAssistantOpen(false)}
-        user={user}
-        updates={updates}
-        onNavigate={navigate}
-        onBug={() => setModal('bug')}
-        onLogin={() => openLogin()}
-        onOpenTool={tryOpen}
-        askRequest={assistantAsk}
-        onAskConsumed={() => setAssistantAsk(null)}
-      />
-
       <Toasts items={toasts} />
     </>
   );

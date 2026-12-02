@@ -326,3 +326,15 @@ def create_tool_service(db: Session, payload: ToolCreatePayload):
     db.refresh(tool)
 
     return serialize_tool(tool)
+
+
+def delete_tool_service(db: Session, tool_id: int):
+    tool = db.get(Tools, tool_id)
+    if tool is None:
+        raise HTTPException(status_code=404, detail="Tool not found")
+
+    image_url = tool.image_url
+    db.delete(tool)
+    db.commit()
+    delete_tool_image(image_url)
+    return {"id": tool_id}

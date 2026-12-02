@@ -222,6 +222,11 @@ export function LoginModal({
       passRef.current?.select();
       return;
     }
+    if (result.pendingTool) {
+      onClose();
+      result.afterLogin?.();
+      return;
+    }
     setDone(true);
     await sleep(600);
     onClose();
@@ -252,6 +257,11 @@ export function LoginModal({
     if (!result.ok) {
       setErrorMsg(result.error || 'Unable to reset your password.');
       setError(true);
+      return;
+    }
+    if (result.pendingTool) {
+      onClose();
+      result.afterLogin?.();
       return;
     }
     setDone(true);
@@ -317,6 +327,11 @@ export function LoginModal({
     if (!result.ok) {
       setErrorMsg(result.error || 'This password link is invalid or expired.');
       setError(true);
+      return;
+    }
+    if (result.pendingTool) {
+      onClose();
+      result.afterLogin?.();
       return;
     }
     setDone(true);
@@ -392,8 +407,8 @@ export function LoginModal({
           </div>
         ) : flow === 'request' ? (
           <div>
-            <h2 id="loginTitle">{requestPurpose === 'setup' ? 'Set up your account' : 'Forgot password?'}</h2>
-            <p className="lead">Enter your Highspring work email and we’ll send a secure link.</p>
+            <h2 id="loginTitle">{linkSent ? 'Check your email' : requestPurpose === 'setup' ? 'Set up your account' : 'Forgot password?'}</h2>
+            <p className="lead">{linkSent ? `We sent a create password link to ${email}.` : 'Enter your Highspring work email and we’ll send a secure link.'}</p>
           </div>
         ) : (
           <div>
@@ -487,10 +502,18 @@ export function LoginModal({
             </button>
             <button type="button" className="link-btn" onClick={() => { setFlow('login'); setResetToken(''); }}>Back to login</button>
           </form>
+        ) : flow === 'request' && linkSent ? (
+          <div className="success show" role="status">
+            <svg className="check-anim" viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="32" />
+              <path d="M20 33l8 8 16-17" />
+            </svg>
+            <p className="lead">Open the link in your inbox to create your password. If you don’t see it, check your spam folder.</p>
+            <button className="btn primary" onClick={onClose}>Done</button>
+          </div>
         ) : flow === 'request' ? (
           <form className="login-form" onSubmit={submitLinkRequest} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className={`form-error${error ? ' show' : ''}`} role="alert">{errorMsg}</div>
-            {linkSent && <p className="lead" role="status">If an eligible account exists, a password link has been sent to that email address.</p>}
             <div className="login-fields">
               <div className="ff">
                 <input type="email" autoComplete="email" placeholder=" " value={email} onChange={(e) => { setEmail(e.target.value); setLinkSent(false); }} />

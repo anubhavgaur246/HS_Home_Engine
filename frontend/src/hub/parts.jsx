@@ -3,20 +3,17 @@ import {
   ARROW,
   BACK,
   BUG,
-  CHAT,
   CHECK,
   DOC,
   EYE,
   EYE_OFF,
   GO,
-  GO as GO_IC,
   ICONS,
   LOCK,
   MEGA,
   MOON,
   NEWS,
   PLAY,
-  SPARK,
   SUN,
   SW,
   BELL,
@@ -44,13 +41,11 @@ export function SiteHeader({
   query,
   setQuery,
   searchIndex,
-  onAsk,
-  onSearchPick,
   onPost,
   onNews,
-  onAdmin,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
@@ -103,6 +98,7 @@ export function SiteHeader({
     const onDoc = (e) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
       if (!e.target.closest('#userWrap')) setMenuOpen(false);
+      if (!e.target.closest('#bellWrap')) setNotifyOpen(false);
     };
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
@@ -112,6 +108,7 @@ export function SiteHeader({
     const onKey = (e) => {
       if (e.key === 'Escape') {
         setMenuOpen(false);
+        setNotifyOpen(false);
         setOpen(false);
       }
       const tg = (e.target.tagName || '').toLowerCase();
@@ -162,12 +159,6 @@ export function SiteHeader({
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (active >= 0 && results[active]) pick(results[active]);
-      else if (!results.length && query.trim()) {
-        setOpen(false);
-        setQuery('');
-        inputRef.current?.blur();
-        onAsk?.(query.trim());
-      }
     } else if (e.key === 'Escape') {
       e.stopPropagation();
       setOpen(false);
@@ -234,33 +225,11 @@ export function SiteHeader({
             onMouseDown={(e) => e.preventDefault()}
           >
             {results.length === 0 ? (
-              <>
-                <div className="q-empty">
-                  <b>No results for “{query}”</b>
-                  <br />
-                  {TOOLS[0] ? `Try ${TOOLS[0].name} or a task like “calendar”.` : 'Try a tool name or a task.'}
-                </div>
-                <button
-                  type="button"
-                  className="q-item"
-                  onClick={() => {
-                    const q = query.trim();
-                    setOpen(false);
-                    setQuery('');
-                    inputRef.current?.blur();
-                    onAsk?.(q);
-                  }}
-                >
-                  <span className="q-ic">
-                    <Raw html={SW(CHAT)} />
-                  </span>
-                  <span className="t">
-                    Ask the hub assistant
-                    <small>Get help with “{query}”</small>
-                  </span>
-                  <Raw html={GO_IC} />
-                </button>
-              </>
+              <div className="q-empty">
+                <b>No results for “{query}”</b>
+                <br />
+                {TOOLS[0] ? `Try ${TOOLS[0].name} or a task like “calendar”.` : 'Try a tool name or a task.'}
+              </div>
             ) : (
               results.map((x, i) => {
                 const showGroup = i === 0 || results[i - 1].g !== x.g;
@@ -293,6 +262,30 @@ export function SiteHeader({
         </div>
 
         <div className="head-actions">
+          <div className="bell-wrap" id="bellWrap">
+            <button
+              className="btn ghost icon-only"
+              onClick={() => setNotifyOpen((o) => !o)}
+              aria-label="Notifications"
+              aria-haspopup="true"
+              aria-expanded={notifyOpen}
+              title="Notifications"
+            >
+              <Raw html={BELL} />
+            </button>
+            <div
+              className={`menu notify-menu${notifyOpen ? ' open' : ''}`}
+              id="notifyPop"
+              role="dialog"
+              aria-label="Notifications"
+            >
+              <span className="notify-ic">
+                <Raw html={BELL} />
+              </span>
+              <b>Upcoming feature</b>
+              <span className="notify-sub">Notifications will be available here soon.</span>
+            </div>
+          </div>
           <button className="btn ghost icon-only" onClick={onBug} aria-label="Report a bug" title="Report a bug">
             <Raw html={BUG} />
           </button>
@@ -377,29 +370,6 @@ export function SiteHeader({
                   {user?.role}
                 </span>
               </div>
-              {user?.isAdmin && (
-                <button
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onAdmin?.();
-                  }}
-                >
-                  <svg
-                    className="icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                  Admin panel
-                </button>
-              )}
               {user?.canPost && (
                 <button
                   role="menuitem"

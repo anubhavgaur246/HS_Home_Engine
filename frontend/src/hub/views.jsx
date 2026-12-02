@@ -209,13 +209,13 @@ export function ToolCard({
       style={{
         '--accent': t.accent,
         animationDelay: `${clone ? 0 : index * 70}ms`,
-        cursor: access ? 'pointer' : undefined,
+        cursor: t.inactive ? undefined : 'pointer',
       }}
       aria-hidden={clone ? 'true' : undefined}
       onClick={(event) => {
-        if (!access) return;
         if (event.target.closest('a, button, input, select, textarea')) return;
-        onLaunch(t.id);
+        if (access) onLaunch(t.id);
+        else onOpen(t.id);
       }}
       onPointerMove={(e) => {
         if (reduce || !finePointer || e.buttons) return;
@@ -440,7 +440,6 @@ export function HomeView({
   onRes,
   onLaunch,
   onPost,
-  onAsk,
   toolTab,
   setToolTab,
   onNavigate,
