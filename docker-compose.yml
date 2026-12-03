@@ -1,0 +1,23 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      network: host
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - ./backend/.env
+    volumes:
+      - ./backend/storage:/app/storage
+
+  frontend:
+    build:
+      context: ./frontend
+      network: host
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - backend

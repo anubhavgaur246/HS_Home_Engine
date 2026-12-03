@@ -408,7 +408,7 @@ export function LoginModal({
         ) : flow === 'request' ? (
           <div>
             <h2 id="loginTitle">{linkSent ? 'Check your email' : requestPurpose === 'setup' ? 'Set up your account' : 'Forgot password?'}</h2>
-            <p className="lead">{linkSent ? `We sent a create password link to ${email}.` : 'Enter your Highspring work email and we’ll send a secure link.'}</p>
+            <p className="lead">{linkSent ? `Email is queued for ${email}. Check your inbox for a secure link.` : 'Enter your Highspring work email and we’ll send a secure link.'}</p>
           </div>
         ) : (
           <div>

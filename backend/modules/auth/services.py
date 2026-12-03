@@ -8,7 +8,7 @@ import logging
 import secrets
 from urllib.parse import urlencode
 
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -98,7 +98,19 @@ def _send_auth_link(email: str, token: str, purpose: str) -> None:
     )
 
 
-def request_auth_link(db: Session, email: str, purpose: str) -> bool:
+def _send_auth_link_in_background(email: str, token: str, purpose: str) -> None:
+    try:
+        _send_auth_link(email, token, purpose)
+    except Exception:
+        logger.exception("Unable to send queued %s link", purpose)
+
+
+def request_auth_link(
+    db: Session,
+    email: str,
+    purpose: str,
+    background_tasks: BackgroundTasks | None = None,
+) -> bool:
     normalized_email = email.strip().lower()
     user = db.scalar(select(User).where(User.hs_email_id == normalized_email))
     if user is None or (purpose == "setup" and not user.is_password_reset_required):
@@ -119,6 +131,15 @@ def request_auth_link(db: Session, email: str, purpose: str) -> bool:
     )
     db.add(token_record)
     db.commit()
+
+    if background_tasks is not None:
+        background_tasks.add_task(
+            _send_auth_link_in_background,
+            normalized_email,
+            raw_token,
+            purpose,
+        )
+        return True
 
     try:
         _send_auth_link(normalized_email, raw_token, purpose)

@@ -1,9 +1,10 @@
+import asyncio
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 from pydantic import ValidationError
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -117,6 +118,37 @@ class AuthEmailLinkTests(unittest.TestCase):
         self.assertFalse(sent)
         record = self.db.scalar(select(AuthLinkToken))
         self.assertIsNotNone(record.consumed_at)
+
+    @patch("modules.auth.services._send_auth_link")
+    def test_setup_request_queues_email_in_background(self, send_link):
+        background_tasks = BackgroundTasks()
+        response = routes.request_account_setup(
+            EmailLinkRequest(email=self.user.hs_email_id), self.db, background_tasks
+        )
+        body = json.loads(response.body)
+
+        self.assertEqual(body["message"], "Email is queued")
+        send_link.assert_not_called()
+        self.assertEqual(len(background_tasks.tasks), 1)
+        asyncio.run(background_tasks.tasks[0]())
+        send_link.assert_called_once()
+
+    @patch("modules.auth.services._send_auth_link")
+    def test_login_queues_setup_email_in_background(self, send_link):
+        background_tasks = BackgroundTasks()
+        response = routes.login(
+            LoginPayload(email=self.user.hs_email_id, password="temporary-password"),
+            self.db,
+            background_tasks,
+        )
+        body = json.loads(response.body)
+
+        self.assertEqual(body["message"], "Email is queued")
+        self.assertTrue(body["data"]["setup_link_sent"])
+        send_link.assert_not_called()
+        self.assertEqual(len(background_tasks.tasks), 1)
+        asyncio.run(background_tasks.tasks[0]())
+        send_link.assert_called_once()
 
     @patch("modules.auth.routes.settings.SMTP_HOST", None)
     @patch("modules.auth.services._send_auth_link")

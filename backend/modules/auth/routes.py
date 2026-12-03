@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,7 +22,12 @@ from .services import (
 router = APIRouter(prefix="/auth")
 
 
-def _request_link(payload: EmailLinkRequest, db: Session, purpose: str):
+def _request_link(
+    payload: EmailLinkRequest,
+    db: Session,
+    purpose: str,
+    background_tasks: BackgroundTasks | None = None,
+):
     if not settings.SMTP_HOST or not settings.SMTP_FROM_EMAIL:
         return generic_json_response(
             success=False,
@@ -32,24 +37,36 @@ def _request_link(payload: EmailLinkRequest, db: Session, purpose: str):
             error="Email delivery is not configured.",
         )
 
-    request_auth_link(db, payload.email, purpose)
+    queued = request_auth_link(db, payload.email, purpose, background_tasks)
     return generic_json_response(
         success=True,
         status_code=200,
-        message="If an eligible account exists, a password link has been sent to that email address.",
+        message=(
+            "Email is queued"
+            if queued
+            else "If an eligible account exists, an email has been queued."
+        ),
         data=None,
         error=None,
     )
 
 
 @router.post("/signup")
-def request_account_setup(payload: EmailLinkRequest, db: Session = Depends(get_db)):
-    return _request_link(payload, db, "setup")
+def request_account_setup(
+    payload: EmailLinkRequest,
+    db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks = None,
+):
+    return _request_link(payload, db, "setup", background_tasks)
 
 
 @router.post("/forgot-password")
-def request_password_reset(payload: EmailLinkRequest, db: Session = Depends(get_db)):
-    return _request_link(payload, db, "recovery")
+def request_password_reset(
+    payload: EmailLinkRequest,
+    db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks = None,
+):
+    return _request_link(payload, db, "recovery", background_tasks)
 
 
 @router.post("/complete-password-link")
@@ -74,20 +91,26 @@ def complete_password_link(payload: EmailLinkCompletion, db: Session = Depends(g
 
 
 @router.post("/login")
-def login(payload: LoginPayload, db: Session = Depends(get_db)):
+def login(
+    payload: LoginPayload,
+    db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks = None,
+):
     try:
         ensure_super_admin(db)
         user = authenticate(db, payload.email, payload.password)
 
         if user.is_password_reset_required:
-            setup_link_sent = request_auth_link(db, user.hs_email_id, "setup")
+            setup_link_sent = request_auth_link(
+                db, user.hs_email_id, "setup", background_tasks
+            )
             return generic_json_response(
                 success=True,
                 status_code=200,
                 message=(
-                    "A password setup link was sent to your work email."
+                    "Email is queued"
                     if setup_link_sent
-                    else "Your account needs setup, but the email link could not be sent. Contact your administrator."
+                    else "Your account needs setup, but the email could not be queued. Contact your administrator."
                 ),
                 data={
                     "requires_password_reset": True,
