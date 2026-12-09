@@ -1,4 +1,5 @@
 import math
+from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -37,7 +38,11 @@ def require_authenticated_user(
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=401, detail="Invalid access token") from exc
 
-    return User(id=user_id)
+    user = User(id=user_id)
+    if user.deleted_at:
+        raise HTTPException(status_code=403, detail="Inactive users cannot log in")
+
+    return user
 
 
 def require_super_admin(
@@ -68,6 +73,7 @@ def serialize_user(user: User) -> dict:
         "first_name": user.first_name,
         "last_name": user.last_name,
         "hs_email_id": user.hs_email_id,
+        "ldap": user.ldap,
         "role": user.role.value,
         "level": user.level,
         "team": user.team,
@@ -248,12 +254,20 @@ def update_user_service(db: Session, user_id: int, payload: UserUpdatePayload):
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    if user.role == RoleType.SUPER_ADMIN:
-        raise HTTPException(status_code=403, detail="Super admin accounts cannot be edited here")
 
     changes = payload.model_dump(exclude_unset=True)
+    status = changes.pop("status", None)
+
+    if "hs_email_id" in changes and changes.pop("hs_email_id") != user.hs_email_id:
+        raise HTTPException(status_code=400, detail="Email address cannot be changed")
+
     if changes.get("role") == RoleType.SUPER_ADMIN:
         raise HTTPException(status_code=400, detail="Cannot assign the super admin role")
+    if user.role == RoleType.SUPER_ADMIN and (changes or status is None):
+        raise HTTPException(status_code=403, detail="Super admin accounts cannot be edited here")
+
+    if status is not None:
+        user.deleted_at = None if status == "Active" else datetime.now(timezone.utc)
 
     for field, value in changes.items():
         setattr(user, field, value)

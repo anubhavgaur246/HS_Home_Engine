@@ -73,6 +73,7 @@ class UserUpdatePayload(BaseModel):
     manager: str | None = Field(default=None, max_length=100)
     lead: str | None = Field(default=None, max_length=100)
     role: RoleType | None = None
+    status: str | None = Field(default=None, max_length=20)
 
     @field_validator("first_name", "last_name")
     @classmethod
@@ -88,6 +89,16 @@ class UserUpdatePayload(BaseModel):
         if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
             raise ValueError("Enter a valid email address")
         return email
+
+    @field_validator("status")
+    @classmethod
+    def normalize_status(cls, value):
+        if value is None:
+            return value
+        status = value.strip().lower()
+        if status not in {"active", "inactive"}:
+            raise ValueError("Status must be Active or Inactive")
+        return status.title()
 
 
 class ToolUpdatePayload(BaseModel):

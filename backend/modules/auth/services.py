@@ -71,7 +71,9 @@ def decode_access_token(token: str) -> dict:
 
 def authenticate(db: Session, email: str, password: str) -> User:
     user = db.scalar(select(User).where(User.hs_email_id == email.strip().lower()))
-    if not user or not verify_password(password, user.password):
+    if not user or user.deleted_at is not None:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    if not verify_password(password, user.password):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     return user
 

@@ -9,9 +9,6 @@ if settings.ENVIRONMENT == "prod":
     import pg8000
 
     connector = Connector()
-    print("DB_USER: ", settings.DB_USER)
-    print("DB_NAME: ", settings.DB_NAME)
-    print("DB_PASS: ", settings.DB_PASS)
     def getconn():
         conn: pg8000.dbapi.Connection = connector.connect(
             settings.INSTANCE_CONNECTION_NAME,

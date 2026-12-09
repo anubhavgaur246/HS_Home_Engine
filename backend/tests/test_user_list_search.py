@@ -2,12 +2,13 @@ import json
 import unittest
 from datetime import datetime, timezone
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from core.database import Base
 from modules.users import routes as user_routes
 from modules.users.models import User
+from modules.users.schemas import UserUpdatePayload
 from shared.enums import RoleType
 
 
@@ -124,6 +125,33 @@ class UserListSearchTests(unittest.TestCase):
         self.assertTrue(body["success"])
         self.assertEqual(body["data"]["total"], 1)
         self.assertEqual(body["data"]["users"][0]["hs_email_id"], "team@example.com")
+
+    def test_patch_status_marks_user_inactive_and_active(self):
+        user = self.db.scalar(select(User).where(User.hs_email_id == "manual@example.com"))
+
+        inactive = user_routes.update_user(
+            user_id=user.id,
+            payload=UserUpdatePayload(status="Inactive"),
+            db=self.db,
+            _=None,
+        )
+        inactive_body = json.loads(inactive.body)
+        self.assertTrue(inactive_body["success"])
+        self.assertEqual(inactive_body["data"]["status"], "Inactive")
+
+        active = user_routes.update_user(
+            user_id=user.id,
+            payload=UserUpdatePayload(status="Active"),
+            db=self.db,
+            _=None,
+        )
+        active_body = json.loads(active.body)
+        self.assertTrue(active_body["success"])
+        self.assertEqual(active_body["data"]["status"], "Active")
+
+    def test_ldap_is_serialized_from_database_only(self):
+        body = self.list_other(search="manual@example.com")
+        self.assertEqual(body["data"]["users"][0]["ldap"], "MANUAL1")
 
 
 if __name__ == "__main__":

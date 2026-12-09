@@ -61,7 +61,7 @@ const mapApiUser = (user) => ({
   id: user.id,
   apiUser: true,
   name: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.hs_email_id,
-  ldap: (user.ldap || user.hs_email_id?.split('@')[0] || '').toUpperCase(),
+  ldap: user.ldap || '',
   email: user.hs_email_id,
   role: ROLE_LABEL[user.role] || user.role || 'Employee',
   rawRole: user.role,
@@ -104,7 +104,7 @@ const configsFromTools = (tools = []) =>
     ])
   );
 
-function Field({ label, value, onChange, type = 'text', required, invalid, labelStyle, children }) {
+function Field({ label, value, onChange, type = 'text', required, invalid, readOnly, labelStyle, children }) {
   return (
     <div className={`ff${invalid ? ' invalid' : ''}`}>
       {children || (
@@ -114,6 +114,7 @@ function Field({ label, value, onChange, type = 'text', required, invalid, label
           value={value}
           onChange={(event) => onChange(event.target.value)}
           required={required}
+          readOnly={readOnly}
         />
       )}
       <label style={labelStyle}>{label}</label>
@@ -715,7 +716,6 @@ function EditUserModal({ open, entry, user, onClose, onSaved }) {
 
     const optional = (key) => String(form[key] || '').trim() || null;
     const payload = {
-      hs_email_id: email,
       role: form.role,
       ...Object.fromEntries(EDITABLE_USER_FIELDS.map((key) => [key, optional(key)])),
     };
@@ -768,7 +768,7 @@ function EditUserModal({ open, entry, user, onClose, onSaved }) {
       ) : (
         <>
           <h2 id="euTitle">Edit user</h2>
-          <p className="lead">Update the details for {entry?.name || entry?.email}. Email and role are required.</p>
+          <p className="lead">Update the details for {entry?.name || entry?.email}. Email cannot be changed after creation.</p>
           {error ? (
             <div className="form-error show" role="alert" style={{ marginBottom: 14 }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -781,12 +781,10 @@ function EditUserModal({ open, entry, user, onClose, onSaved }) {
           <form onSubmit={submit} noValidate>
             <div className="user-form">
               <Field
-                label="Email Address *"
+                label="Email Address (cannot be changed)"
                 type="email"
                 value={form.email}
-                onChange={set('email')}
-                required
-                invalid={invalid.email}
+                readOnly
               />
               <SelectField
                 label="Role *"
@@ -1382,6 +1380,36 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     setExpandedBug((current) => (current === id ? null : id));
   };
 
+  const toggleUserStatus = async (entry) => {
+    if (!entry.apiUser || !user?.token) return;
+    const nextStatus = entry.status === 'Active' ? 'Inactive' : 'Active';
+    try {
+      const response = await apiFetch(`${API_BASE}/users/${entry.id}`, {
+        method: 'PATCH',
+        headers: { ...authHeaders(user.token), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success === false) {
+        throw new Error(errText(result, 'Unable to update user status.'));
+      }
+      const updateStatus = (current) =>
+        current.map((item) =>
+          item.id === entry.id
+            ? { ...item, status: nextStatus, raw: { ...item.raw, status: nextStatus } }
+            : item
+        );
+      if (entry.source === 'TEAMSPHERE') {
+        setTeamsphereUsers(updateStatus);
+      } else {
+        setNonTeamsphereUsers(updateStatus);
+      }
+      toast?.(`${entry.name} marked ${nextStatus.toLowerCase()}`);
+    } catch (error) {
+      toast?.(error.message || 'Unable to update user status.');
+    }
+  };
+
   const removeUser = async (entry) => {
     if (!window.confirm(`Remove ${entry.name}?`)) return;
     if (entry.apiUser && user?.token) {
@@ -1453,7 +1481,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               type="button"
               className={`toggle ${entry.status === 'Active' ? 'on' : 'off'}`}
               aria-label="Toggle active"
-              disabled
+              onClick={() => toggleUserStatus(entry)}
             />
             <span
               style={{
@@ -1761,7 +1789,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                 aria-hidden="true"
               >
                 <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" />
+                <path d="m21 21-4.35-4.35" />
               </svg>
               <label className="sr" htmlFor="userSearch">
                 Search users
@@ -1890,14 +1918,6 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                 >
                   Next
                 </button>
-                <button
-                  type="button"
-                  className="btn sm"
-                  disabled={usersLoading}
-                  onClick={() => loadUsers()}
-                >
-                  Refresh
-                </button>
               </div>
             </div>
           </section>
@@ -1905,10 +1925,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
 
         <div className="a-panel" hidden={tab !== 'bugs'}>
           <div className="a-head">
-            <h2>Bug reports</h2>
-            <span className="badge-sm ok">
-              {bugList.filter((bug) => bug.status === 'resolved').length} resolved
-            </span>
+            <h2>Bugs</h2>
           </div>
           <div className="admin-bar">
             <div className="admin-search">

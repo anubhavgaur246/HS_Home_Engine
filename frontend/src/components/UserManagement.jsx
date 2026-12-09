@@ -35,7 +35,11 @@ function EditUserDialog({ user, token, onClose, onSaved }) {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          first_name: form.first_name,
+          last_name: form.last_name,
+          role: form.role,
+        }),
       });
       await onSaved();
       onClose();
@@ -55,7 +59,7 @@ function EditUserDialog({ user, token, onClose, onSaved }) {
         <form className="login-form" onSubmit={submit}>
           <label>First name<input required maxLength={100} value={form.first_name} onChange={(event) => setForm({ ...form, first_name: event.target.value })} /></label>
           <label>Last name<input maxLength={100} value={form.last_name} onChange={(event) => setForm({ ...form, last_name: event.target.value })} /></label>
-          <label>Highspring email<input type="email" required maxLength={255} value={form.hs_email_id} onChange={(event) => setForm({ ...form, hs_email_id: event.target.value })} /></label>
+          <label>Highspring email (cannot be changed)<input type="email" readOnly maxLength={255} value={form.hs_email_id} /></label>
           <label>Role<select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>{EDITABLE_ROLES.map((role) => <option key={role} value={role}>{role.replaceAll('_', ' ')}</option>)}</select></label>
           {error && <p className="login-error" role="alert">{error}</p>}
           <div className="user-form-actions">
@@ -224,7 +228,7 @@ export function UserManagement({ user, section, onSectionChange, onGoHome }) {
                     <td data-label="Actions">
                       <div className="user-row-actions">
                         <button type="button" className="user-action-button" disabled={protectedUser} onClick={() => setEditingUser(row)} aria-label={`Edit ${row.hs_email_id}`} title="Edit user"><Pencil size={15} /></button>
-                        <button type="button" className="user-action-button danger" disabled={protectedUser} onClick={() => deleteUser(row)} aria-label={`Delete ${row.hs_email_id}`} title="Delete user"><Trash2 size={15} /></button>
+                        {!protectedUser && <button type="button" className="user-action-button danger" onClick={() => deleteUser(row)} aria-label={`Delete ${row.hs_email_id}`} title="Delete user"><Trash2 size={15} /></button>}
                       </div>
                     </td>
                   </tr>
