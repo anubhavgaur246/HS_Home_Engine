@@ -76,6 +76,7 @@ export function ToolCard({
   const t = tool;
   const access = !!user && !t.soon && !t.inactive;
   const notifyOn = notify.has(t.id);
+  const hideActions = !!user && !user.isAdmin;
 
   let cls = '';
   let status;
@@ -205,13 +206,24 @@ export function ToolCard({
 
   return (
     <article
-      className={`tool-card ${cls}`}
+      className={`tool-card ${cls}${hideActions ? ' card-clickable' : ''}`}
       style={{
         '--accent': t.accent,
         animationDelay: `${clone ? 0 : index * 70}ms`,
         cursor: t.inactive ? undefined : 'pointer',
       }}
       aria-hidden={clone ? 'true' : undefined}
+      role={hideActions && access && !clone ? 'button' : undefined}
+      tabIndex={hideActions && access && !clone ? 0 : undefined}
+      onKeyDown={
+        hideActions && access
+          ? (event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              onLaunch(t.id);
+            }
+          : undefined
+      }
       onClick={(event) => {
         if (event.target.closest('a, button, input, select, textarea')) return;
         if (access) onLaunch(t.id);
@@ -274,10 +286,12 @@ export function ToolCard({
             </li>
           ))}
         </ul>
-        <div className="tc-actions">
-          {primary}
-          <div className="tc-sec">{sec}</div>
-        </div>
+        {!hideActions && (
+          <div className="tc-actions">
+            {primary}
+            <div className="tc-sec">{sec}</div>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -643,7 +657,11 @@ export function HomeView({
           <div className="sec-head">
             <div>
               <h2>Your tools</h2>
-              <p>Each tool opens in its own tab. Manuals and demos are on every card.</p>
+              <p>
+                {user && !user.isAdmin
+                  ? 'Click any tool card to open it.'
+                  : 'Each tool opens in its own tab. Manuals and demos are on every card.'}
+              </p>
             </div>
             <div className="seg" id="toolTabs" role="tablist" aria-label="Filter your tools">
               <button

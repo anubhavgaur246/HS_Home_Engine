@@ -200,6 +200,7 @@ a{color:var(--brand)}
 
 .tool-card{--accent:#1C5BDB;--acc-ink:color-mix(in srgb,var(--accent) 72%,var(--ink));--acc-strong:color-mix(in srgb,var(--accent) 78%,#000);position:relative;width:min(330px,80vw);flex:none;background:var(--surface);border:1px solid var(--line);border-radius:28px;display:flex;flex-direction:column;box-shadow:var(--shadow-1);transition:transform .45s var(--ease),box-shadow .4s,border-color .3s;opacity:0;animation:cardIn .8s var(--ease) forwards;user-select:none;overflow:hidden}
 .tool-card:hover{box-shadow:var(--shadow-2);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.tool-card.card-clickable:focus-visible{outline:3px solid var(--acc-strong);outline-offset:3px}
 @keyframes cardIn{from{opacity:0;transform:translateY(30px) scale(.95)}to{opacity:1;transform:none}}
 .tc-cover{position:relative;height:168px;overflow:hidden;background:radial-gradient(120% 120% at 15% 0%,color-mix(in srgb,var(--accent) 30%,var(--surface)),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--accent) 14%,var(--surface)),var(--surface));display:grid;place-items:center}
 .tc-cover::after{content:"";position:absolute;inset:0;background:radial-gradient(260px circle at var(--mx,50%) var(--my,30%),color-mix(in srgb,#fff 35%,transparent),transparent 60%);opacity:0;transition:opacity .3s;mix-blend-mode:soft-light}
