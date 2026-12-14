@@ -40,6 +40,11 @@ const finePointer =
   window.matchMedia &&
   window.matchMedia('(pointer:fine)').matches;
 
+const coarsePointer =
+  typeof window !== 'undefined' &&
+  window.matchMedia &&
+  window.matchMedia('(hover:none)').matches;
+
 export function Cover({ update, className = '' }) {
   const t = T[update.tool] || HUB;
   return (
@@ -90,7 +95,8 @@ export function ToolCard({
     );
     primary = (
       <button className="btn" disabled tabIndex={clone ? -1 : undefined}>
-        Unavailable
+        <Raw html={LOCK} />
+        <span className="btn-txt">Unavailable</span>
       </button>
     );
   } else if (t.soon) {
@@ -107,7 +113,7 @@ export function ToolCard({
         onClick={() => onNotify(t.id)}
       >
         <Raw html={notifyOn ? CHECK : BELL} />
-        {notifyOn ? 'Launch alert on' : 'Notify me at launch'}
+        <span className="btn-txt">{notifyOn ? 'Launch alert on' : 'Notify me at launch'}</span>
       </button>
     );
   } else if (!user) {
@@ -123,7 +129,7 @@ export function ToolCard({
         onClick={() => onOpen(t.id)}
       >
         <Raw html={LOCK} />
-        Employee login to open
+        <span className="btn-txt">Employee login to open</span>
       </button>
     );
   } else if (access) {
@@ -142,7 +148,7 @@ export function ToolCard({
           onLaunch(t.id);
         }}
       >
-        Open {t.name.split(' ')[0]}
+        <span className="btn-txt">Open {t.name.split(' ')[0]}</span>
         <Raw html={EXT} />
       </a>
     );
@@ -161,7 +167,7 @@ export function ToolCard({
         onClick={() => onOpen(t.id)}
       >
         <Raw html={LOCK} />
-        Request access
+        <span className="btn-txt">Request access</span>
       </button>
     );
   }
@@ -170,11 +176,11 @@ export function ToolCard({
     <>
       <button className="btn sm" disabled tabIndex={clone ? -1 : undefined}>
         <Raw html={DOC} />
-        User guide
+        <span className="btn-txt">User guide</span>
       </button>
       <button className="btn sm" disabled tabIndex={clone ? -1 : undefined}>
         <Raw html={PLAY} />
-        Tool demo
+        <span className="btn-txt">Tool demo</span>
       </button>
     </>
   ) : (
@@ -188,7 +194,7 @@ export function ToolCard({
         onClick={() => onRes(`${t.name} user guide`)}
       >
         <Raw html={DOC} />
-        User guide
+        <span className="btn-txt">User guide</span>
       </a>
       <a
         className="btn sm"
@@ -199,14 +205,14 @@ export function ToolCard({
         onClick={() => onRes(`${t.name} demo`)}
       >
         <Raw html={PLAY} />
-        Tool demo
+        <span className="btn-txt">Tool demo</span>
       </a>
     </>
   );
 
   return (
     <article
-      className={`tool-card ${cls}${hideActions ? ' card-clickable' : ''}`}
+      className={`tool-card ${cls}${hideActions ? ' card-clickable' : ''}${clone ? ' tool-card-clone' : ''}`}
       style={{
         '--accent': t.accent,
         animationDelay: `${clone ? 0 : index * 70}ms`,
@@ -416,7 +422,7 @@ function useCarousel() {
         if (Math.abs(s.inertia) > 0.2) {
           s.pos += s.inertia;
           s.inertia *= 0.94;
-        } else if (!s.hover && !reduce) {
+        } else if (!s.hover && !reduce && !coarsePointer && window.innerWidth > 720) {
           s.pos += 0.5;
         }
         wrap();
@@ -476,16 +482,7 @@ export function HomeView({
               </p>
             </div>
           </div>
-          <div
-            style={{
-              padding: '20px 40px 0',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 16,
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="tools-head">
             <h2
               style={{
                 fontFamily: 'var(--display)',
@@ -764,7 +761,7 @@ export function NewsPage({
             <h1>What’s new</h1>
           </div>
           {user && user.canPost && (
-            <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={onPost}>
+            <button className="btn primary page-post" style={{ marginLeft: 'auto' }} onClick={onPost}>
               <Raw html={MEGA} />
               Post an update
             </button>
@@ -939,7 +936,7 @@ export function ArticlePage({ update, updates, canManageUpdate, onEdit, onDelete
               All updates
             </a>
             {canManageUpdate && (
-              <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
+              <div className="page-actions">
                 <button className="btn" type="button" onClick={onEdit}>Edit update</button>
                 <button className="btn" type="button" onClick={onDelete}>Delete update</button>
               </div>
@@ -1002,7 +999,7 @@ export function ArticlePage({ update, updates, canManageUpdate, onEdit, onDelete
               </button>
               <a className="btn" href={tool.manual} target="_blank" rel="noopener">
                 <Raw html={DOC} />
-                User guide
+                <span className="btn-txt">User guide</span>
               </a>
             </div>
           )}

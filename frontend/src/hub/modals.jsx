@@ -75,6 +75,12 @@ export function Modal({ open, onClose, className = '', labelledBy, children }) {
     return () => clearTimeout(t);
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    document.body.classList.add('modal-open');
+    return () => document.body.classList.remove('modal-open');
+  }, [open]);
+
   return (
     <div
       className={`backdrop${open ? ' open' : ''}`}

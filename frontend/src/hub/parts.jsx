@@ -46,6 +46,7 @@ export function SiteHeader({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
@@ -99,6 +100,7 @@ export function SiteHeader({
       if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
       if (!e.target.closest('#userWrap')) setMenuOpen(false);
       if (!e.target.closest('#bellWrap')) setNotifyOpen(false);
+      if (!e.target.closest('#mobileNavWrap')) setMobileMenuOpen(false);
     };
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
@@ -109,6 +111,7 @@ export function SiteHeader({
       if (e.key === 'Escape') {
         setMenuOpen(false);
         setNotifyOpen(false);
+        setMobileMenuOpen(false);
         setOpen(false);
       }
       const tg = (e.target.tagName || '').toLowerCase();
@@ -265,7 +268,10 @@ export function SiteHeader({
           <div className="bell-wrap" id="bellWrap">
             <button
               className="btn ghost icon-only"
-              onClick={() => setNotifyOpen((o) => !o)}
+              onClick={() => {
+                setNotifyOpen((o) => !o);
+                setMobileMenuOpen(false);
+              }}
               aria-label="Notifications"
               aria-haspopup="true"
               aria-expanded={notifyOpen}
@@ -286,7 +292,149 @@ export function SiteHeader({
               <span className="notify-sub">Notifications will be available here soon.</span>
             </div>
           </div>
-          <button className="btn ghost icon-only" onClick={onBug} aria-label="Report a bug" title="Report a bug">
+          <div className="mobile-nav-wrap" id="mobileNavWrap">
+            <button
+              type="button"
+              className="btn ghost icon-only mobile-nav-btn"
+              aria-label="Open menu"
+              aria-haspopup="true"
+              aria-expanded={mobileMenuOpen}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMobileMenuOpen((o) => !o);
+                setMenuOpen(false);
+                setNotifyOpen(false);
+              }}
+            >
+              <svg
+                className="icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
+            <div
+              className={`menu mobile-nav-menu${mobileMenuOpen ? ' open' : ''}`}
+              role="menu"
+              aria-label="Menu"
+            >
+              {user ? (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onLogout?.();
+                  }}
+                >
+                  <svg
+                    className="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+                  </svg>
+                  Log out
+                </button>
+              ) : (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onLogin?.();
+                  }}
+                >
+                  <svg
+                    className="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" />
+                  </svg>
+                  Log in
+                </button>
+              )}
+              {!user && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onDemo?.();
+                  }}
+                >
+                  <svg
+                    className="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="4.5" width="18" height="16" rx="3" />
+                    <path d="M8 2.5v4M16 2.5v4M3 10h18" />
+                  </svg>
+                  Book a tool demo
+                </button>
+              )}
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onBug?.();
+                }}
+              >
+                <Raw html={BUG} />
+                Report a bug
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onToggleTheme?.();
+                }}
+              >
+                <svg
+                  className="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: theme === 'dark' ? SUN : MOON }}
+                />
+                {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNews?.();
+                }}
+              >
+                <Raw html={NEWS} />
+                What’s new
+              </button>
+            </div>
+          </div>
+          <div className="head-misc">
+          <button className="btn ghost icon-only bug-btn" onClick={onBug} aria-label="Report a bug" title="Report a bug">
             <Raw html={BUG} />
           </button>
           <button
@@ -327,9 +475,17 @@ export function SiteHeader({
               <span className="sr">Book a demo</span>
             </button>
           )}
+          </div>
+          <div className="head-account">
           {!user && (
-            <button className="btn primary" id="loginBtn" onClick={() => onLogin()}>
-              <span>Employee login</span>
+            <button
+              className="btn primary login-cta"
+              id="loginBtn"
+              onClick={() => onLogin()}
+              aria-label="Employee login"
+            >
+              <span className="login-label-full">Employee login</span>
+              <span className="login-label-short">Login</span>
               <Raw html={ARROW} />
             </button>
           )}
@@ -337,11 +493,14 @@ export function SiteHeader({
             <button
               className="avatar-btn"
               id="avatarBtn"
+              aria-label={`Account menu for ${user?.name || 'your account'}`}
               aria-haspopup="true"
               aria-expanded={menuOpen}
               onClick={(e) => {
                 e.stopPropagation();
                 setMenuOpen((o) => !o);
+                setMobileMenuOpen(false);
+                setNotifyOpen(false);
               }}
             >
               <span className="avatar" id="avatarInitials">
@@ -423,6 +582,7 @@ export function SiteHeader({
                 Log out
               </button>
             </div>
+          </div>
           </div>
         </div>
       </div>
