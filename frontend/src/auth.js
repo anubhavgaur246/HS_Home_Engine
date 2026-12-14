@@ -42,7 +42,10 @@ export const isTokenExpired = (token) => {
 
 export const clearAuthSession = () => {
   try {
-    AUTH_STORAGE_KEYS.forEach((key) => sessionStorage.removeItem(key));
+    AUTH_STORAGE_KEYS.forEach((key) => {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key); // Remove legacy session auth values
+    });
   } catch (error) {
     /* noop */
   }

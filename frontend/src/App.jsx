@@ -110,43 +110,38 @@ const readAuthLink = () => {
 };
 
 const readStoredToken = () => {
-  let sessionToken = null;
+  let storedToken = null;
   try {
-    const raw = sessionStorage.getItem('hs_user');
+    const raw = localStorage.getItem('hs_user');
     if (raw) {
       const u = JSON.parse(raw);
-      if (u?.token) sessionToken = u.token;
+      if (u?.token) storedToken = u.token;
     }
   } catch (e) {
     /* noop */
   }
-  if (sessionToken && !isTokenExpired(sessionToken)) return sessionToken;
+  if (storedToken && !isTokenExpired(storedToken)) return storedToken;
   try {
-    const token = sessionStorage.getItem('hs-access-token');
-    if (token) return token;
+    const token = localStorage.getItem('hs-access-token');
+    if (token && !isTokenExpired(token)) {
+      storedToken = token;
+      return storedToken;
+    }
   } catch (e) {
     /* noop */
   }
-  return sessionToken;
-};
 
-const loadUser = () => {
+  // One-time fallback for users who are already logged in with legacy sessionStorage auth.
   try {
     const raw = sessionStorage.getItem('hs_user');
     if (raw) {
       const u = JSON.parse(raw);
-      if (u && u.email && !isTokenExpired(u.token)) {
-        const mapped = mapBackendUser({
-          email: u.email,
-          role: u.rawRole || u.role,
-          access_token: u.token,
-        });
-        return {
-          ...mapped,
-          ...u,
-          canPost: mapped.canPost,
-          isAdmin: mapped.isAdmin,
-        };
+      if (u?.token && !isTokenExpired(u.token)) {
+        localStorage.setItem('hs_user', raw);
+        localStorage.setItem('hs-access-token', u.token || '');
+        localStorage.setItem('hs-user-email', u.email || '');
+        localStorage.setItem('hs-user-role', u.rawRole || u.role || '');
+        return u.token;
       }
     }
   } catch (e) {
@@ -156,7 +151,70 @@ const loadUser = () => {
     const token = sessionStorage.getItem('hs-access-token');
     const email = sessionStorage.getItem('hs-user-email');
     if (token && email && !isTokenExpired(token)) {
-      return mapBackendUser({ access_token: token, email, role: sessionStorage.getItem('hs-user-role') });
+      localStorage.setItem('hs-access-token', token);
+      localStorage.setItem('hs-user-email', email);
+      localStorage.setItem('hs-user-role', sessionStorage.getItem('hs-user-role') || '');
+      return token;
+    }
+  } catch (e) {
+    /* noop */
+  }
+  return null;
+};
+
+const loadUser = () => {
+  try {
+    const raw = localStorage.getItem('hs_user');
+    if (raw) {
+      const u = JSON.parse(raw);
+      if (u && u.email && u.token && !isTokenExpired(u.token)) {
+        const mapped = mapBackendUser({
+          email: u.email,
+          role: u.rawRole || u.role,
+          access_token: u.token,
+        });
+        return { ...mapped, ...u, canPost: mapped.canPost, isAdmin: mapped.isAdmin };
+      }
+    }
+  } catch (e) {
+    /* noop */
+  }
+  try {
+    const token = localStorage.getItem('hs-access-token');
+    const email = localStorage.getItem('hs-user-email');
+    if (token && email && !isTokenExpired(token)) {
+      return mapBackendUser({ access_token: token, email, role: localStorage.getItem('hs-user-role') });
+    }
+  } catch (e) {
+    /* noop */
+  }
+
+  // One-time fallback and migration from legacy sessionStorage auth.
+  try {
+    const raw = sessionStorage.getItem('hs_user');
+    if (raw) {
+      const u = JSON.parse(raw);
+      if (u && u.email && u.token && !isTokenExpired(u.token)) {
+        localStorage.setItem('hs_user', raw);
+        localStorage.setItem('hs-access-token', u.token || '');
+        localStorage.setItem('hs-user-email', u.email || '');
+        localStorage.setItem('hs-user-role', u.rawRole || u.role || '');
+        const mapped = mapBackendUser({ email: u.email, role: u.rawRole || u.role, access_token: u.token });
+        return { ...mapped, ...u, canPost: mapped.canPost, isAdmin: mapped.isAdmin };
+      }
+    }
+  } catch (e) {
+    /* noop */
+  }
+  try {
+    const token = sessionStorage.getItem('hs-access-token');
+    const email = sessionStorage.getItem('hs-user-email');
+    if (token && email && !isTokenExpired(token)) {
+      const role = sessionStorage.getItem('hs-user-role') || '';
+      localStorage.setItem('hs-access-token', token);
+      localStorage.setItem('hs-user-email', email);
+      localStorage.setItem('hs-user-role', role);
+      return mapBackendUser({ access_token: token, email, role });
     }
   } catch (e) {
     /* noop */
@@ -291,15 +349,15 @@ export function App() {
 
   const setSessionUser = (result) => {
     authExpiredRef.current = false;
-    sessionStorage.setItem('hs-access-token', result.access_token);
-    sessionStorage.setItem('hs-user-email', result.email);
-    sessionStorage.setItem('hs-user-role', result.role || '');
-    sessionStorage.setItem('hs-user-level', result.level || '');
-    sessionStorage.setItem('hs-user-team', result.team || '');
-    sessionStorage.setItem('hs-user-programme-name', result.programme_name || '');
-    sessionStorage.setItem('hs-user-project-name', result.projectname || '');
-    sessionStorage.setItem('hs-user-manager', result.manager || '');
-    sessionStorage.setItem('hs-user-lead', result.lead || '');
+    localStorage.setItem('hs-access-token', result.access_token);
+    localStorage.setItem('hs-user-email', result.email);
+    localStorage.setItem('hs-user-role', result.role || '');
+    localStorage.setItem('hs-user-level', result.level || '');
+    localStorage.setItem('hs-user-team', result.team || '');
+    localStorage.setItem('hs-user-programme-name', result.programme_name || '');
+    localStorage.setItem('hs-user-project-name', result.projectname || '');
+    localStorage.setItem('hs-user-manager', result.manager || '');
+    localStorage.setItem('hs-user-lead', result.lead || '');
     setUser({
       ...mapBackendUser(result),
       level: result.level || '',
@@ -749,15 +807,21 @@ export function App() {
   useEffect(() => {
     try {
       if (user) {
-        sessionStorage.setItem('hs_user', JSON.stringify(user));
-        sessionStorage.setItem('hs-access-token', user.token || '');
-        sessionStorage.setItem('hs-user-email', user.email || '');
-        sessionStorage.setItem('hs-user-role', user.rawRole || '');
-      } else {
+        localStorage.setItem('hs_user', JSON.stringify(user));
+        localStorage.setItem('hs-access-token', user.token || '');
+        localStorage.setItem('hs-user-email', user.email || '');
+        localStorage.setItem('hs-user-role', user.rawRole || '');
+
+        // Remove legacy sessionStorage copies after migration.
         sessionStorage.removeItem('hs_user');
         sessionStorage.removeItem('hs-access-token');
         sessionStorage.removeItem('hs-user-email');
         sessionStorage.removeItem('hs-user-role');
+      } else {
+        localStorage.removeItem('hs_user');
+        localStorage.removeItem('hs-access-token');
+        localStorage.removeItem('hs-user-email');
+        localStorage.removeItem('hs-user-role');
       }
     } catch (e) {
       /* noop */

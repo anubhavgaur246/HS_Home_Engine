@@ -103,8 +103,14 @@ def _send_auth_link(email: str, token: str, purpose: str) -> None:
 def _send_auth_link_in_background(email: str, token: str, purpose: str) -> None:
     try:
         _send_auth_link(email, token, purpose)
-    except Exception:
-        logger.exception("Unable to send queued %s link", purpose)
+    except Exception as exc:
+        logger.error(
+            "Unable to send queued %s link to %s: %s",
+            purpose,
+            email,
+            exc,
+            exc_info=True,
+        )
 
 
 def request_auth_link(

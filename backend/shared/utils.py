@@ -30,11 +30,17 @@ class EmailUtils:
         if html_body:
             message.add_alternative(html_body, subtype="html")
 
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as smtp:
-            if settings.SMTP_USE_TLS:
+        smtp_password = "".join((settings.SMTP_PASSWORD or "").split())
+        smtp_factory = (
+            smtplib.SMTP_SSL
+            if getattr(settings, "SMTP_USE_SSL", False)
+            else smtplib.SMTP
+        )
+        with smtp_factory(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as smtp:
+            if settings.SMTP_USE_TLS and not getattr(settings, "SMTP_USE_SSL", False):
                 smtp.starttls()
             if settings.SMTP_USERNAME:
-                smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD or "")
+                smtp.login(settings.SMTP_USERNAME, smtp_password)
             smtp.send_message(message)
 
 
