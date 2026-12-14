@@ -1484,6 +1484,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               onClick={() => toggleUserStatus(entry)}
             />
             <span
+              className="status-label"
               style={{
                 fontSize: 13,
                 fontWeight: 700,
@@ -1681,6 +1682,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               Add new tool
             </button>
           </div>
+          <div className="table-scroll">
           <table className="a-table">
             <thead>
               <tr>
@@ -1763,6 +1765,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               })}
             </tbody>
           </table>
+          </div>
         </div>
 
         <div className="a-panel" hidden={tab !== 'users'}>
@@ -1849,6 +1852,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               <h3>Users not from Teamsphere</h3>
               <span className="badge-sm muted">{nonTeamsphereTotal}</span>
             </div>
+            <div className="table-scroll">
             <table className="a-table a-user-table">
               <thead>
                 <tr>
@@ -1866,6 +1870,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                 {renderUserRows(filteredOtherUsers, 'No users match your search or filters.')}
               </tbody>
             </table>
+            </div>
           </section>
 
           <section className="a-user-section">
@@ -1873,6 +1878,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               <h3>Users from Teamsphere</h3>
               <span className="badge-sm muted">{teamspherePaging.total}</span>
             </div>
+            <div className="table-scroll">
             <table className="a-table a-user-table">
               <thead>
                 <tr>
@@ -1890,6 +1896,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                 {renderUserRows(filteredTeamsphereUsers, 'No users match your search or filters.')}
               </tbody>
             </table>
+            </div>
             <div className="a-pagination">
               <span>
                 Page {teamspherePaging.page} of {teamspherePaging.total_pages} ·{' '}
