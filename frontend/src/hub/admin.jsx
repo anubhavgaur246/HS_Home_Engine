@@ -1484,6 +1484,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               onClick={() => toggleUserStatus(entry)}
             />
             <span
+              className="status-label"
               style={{
                 fontSize: 13,
                 fontWeight: 700,

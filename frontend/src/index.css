@@ -116,6 +116,8 @@ a{color:var(--brand)}
 .menu-head span{font-size:13.5px;color:var(--muted)}
 .menu button{width:100%;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border:none;background:none;color:var(--ink);font:inherit;font-weight:600;font-size:15px;border-radius:12px;cursor:pointer;text-align:left}
 .menu button:hover{background:var(--surface-2)}
+.theme-menu-item{display:none}
+@media (max-width:899px){.menu .theme-menu-item{display:flex}}
 .bell-wrap{position:relative;display:flex}
 .mobile-nav-wrap{display:none;position:relative}
 .mobile-nav-menu{width:250px}
@@ -340,6 +342,7 @@ a{color:var(--brand)}
 .act-tip::after{content:attr(data-tooltip);position:absolute;bottom:calc(100% + 8px);left:50%;z-index:5;background:var(--ink);color:var(--surface);padding:7px 11px;border-radius:9px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:var(--shadow-2);opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,4px);transition:opacity .18s var(--ease),transform .18s var(--ease),visibility .18s}
 .act-tip:hover::after,.act-tip:focus-within::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .status-toggle{display:inline-flex;align-items:center;gap:8px}
+@media (max-width:899px){.status-toggle .status-label{display:none}}
 .admin-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .admin-search{position:relative;flex:1;min-width:200px;max-width:360px}
 .admin-search input{width:100%;min-height:42px;padding:0 14px 0 40px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:600}

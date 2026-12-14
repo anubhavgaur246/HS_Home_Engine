@@ -292,6 +292,7 @@ export function SiteHeader({
               <span className="notify-sub">Notifications will be available here soon.</span>
             </div>
           </div>
+          {!user && (
           <div className="mobile-nav-wrap" id="mobileNavWrap">
             <button
               type="button"
@@ -433,6 +434,7 @@ export function SiteHeader({
               </button>
             </div>
           </div>
+          )}
           <div className="head-misc">
           <button className="btn ghost icon-only bug-btn" onClick={onBug} aria-label="Report a bug" title="Report a bug">
             <Raw html={BUG} />
@@ -560,6 +562,27 @@ export function SiteHeader({
               >
                 <Raw html={BUG} />
                 Report a bug
+              </button>
+              <button
+                role="menuitem"
+                className="theme-menu-item"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onToggleTheme?.();
+                }}
+              >
+                <svg
+                  className="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: theme === 'dark' ? SUN : MOON }}
+                />
+                {theme === 'dark' ? 'Light mode' : 'Dark mode'}
               </button>
               <button
                 role="menuitem"
