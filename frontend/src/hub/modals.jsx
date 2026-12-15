@@ -293,11 +293,9 @@ export function LoginModal({
     e.preventDefault();
     const normalizedEmail = email.trim().toLowerCase();
     const allowedEmail = normalizedEmail.endsWith('@highspring.in') ||
-      (import.meta.env.DEV && normalizedEmail.endsWith('@yopmail.com'));
+      normalizedEmail.endsWith('@yopmail.com');
     if (!allowedEmail) {
-      setErrorMsg(import.meta.env.DEV
-        ? 'Use your @highspring.in or @yopmail.com email.'
-        : 'Use your @highspring.in work email.');
+      setErrorMsg('Use your @highspring.in or @yopmail.com email address.');
       setError(true);
       return;
     }

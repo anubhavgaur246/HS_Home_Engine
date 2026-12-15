@@ -19,6 +19,7 @@ import {
   BELL,
 } from './icons';
 import { initials, first, fmt, t12, emailOk, iso, pd, T, HUB, LIVE, TOOLS, SLOTS } from './data';
+import { Sk } from './skeletons';
 
 export function Raw({ html, className, style }) {
   return (
@@ -613,7 +614,7 @@ export function SiteHeader({
   );
 }
 
-export function NewsBar({ updates, onOpenNews }) {
+export function NewsBar({ updates, loading = false, onOpenNews }) {
   const items = updates.slice(0, 2);
   return (
     <div className="newsbar" aria-label="Latest updates">
@@ -621,8 +622,22 @@ export function NewsBar({ updates, onOpenNews }) {
         <span className="nb-label">
           <span className="live-dot" aria-hidden="true"></span>What’s new
         </span>
-        <div className="nb-items" id="nbItems">
-          {items.map((u) => {
+        <div className="nb-items" id="nbItems" aria-busy={loading || undefined}>
+          {loading ? (
+            <>
+              <span className="sr" role="status">
+                Loading latest updates…
+              </span>
+              {[0, 1].map((i) => (
+                <span className="nb-item sk-nb" key={i} aria-hidden="true">
+                  <Sk className="sk-pill" style={{ width: 84 }} />
+                  <Sk className="sk-line" style={{ width: 170, maxWidth: '36vw' }} />
+                  <Sk className="sk-line" style={{ width: 64, height: 11 }} />
+                </span>
+              ))}
+            </>
+          ) : (
+            items.map((u) => {
             const t = T[u.tool] || HUB;
             return (
               <a className="nb-item" href={`#update-${u.id}`} key={u.id}>
@@ -633,7 +648,8 @@ export function NewsBar({ updates, onOpenNews }) {
                 <time>{fmt(u.date)}</time>
               </a>
             );
-          })}
+          })
+          )}
         </div>
         <a className="nb-all" href="#whats-new" onClick={onOpenNews}>
           <span className="txt">All updates</span>

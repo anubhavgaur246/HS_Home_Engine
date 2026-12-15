@@ -29,6 +29,13 @@ import {
   pd,
 } from './data';
 import { Raw } from './parts';
+import {
+  ArticleSkeleton,
+  FeatureSkeleton,
+  HistSkeleton,
+  SkCount,
+  ToolCardSkeleton,
+} from './skeletons';
 
 const reduce =
   typeof window !== 'undefined' &&
@@ -454,6 +461,8 @@ function useCarousel() {
 export function HomeView({
   user,
   updates,
+  toolsLoading = false,
+  announcementsLoading = false,
   notify,
   onOpen,
   onNotify,
@@ -499,10 +508,10 @@ export function HomeView({
             </h2>
             <div style={{ display: 'flex', gap: 8 }}>
               <span className="g-chip ok">
-                <b>{LIVE.length}</b>Live tools
+                <b>{toolsLoading ? <SkCount /> : LIVE.length}</b>Live tools
               </span>
               <span className="g-chip">
-                <b>{TOOLS.length - LIVE.length}</b>Coming soon
+                <b>{toolsLoading ? <SkCount /> : TOOLS.length - LIVE.length}</b>Coming soon
               </span>
             </div>
           </div>
@@ -533,9 +542,24 @@ export function HomeView({
               ref={vpRef}
               role="region"
               aria-label="Highspring tools. Drag or scroll sideways to browse."
+              aria-busy={toolsLoading || undefined}
             >
               <div className="car-track" id="carTrack">
-                {TOOLS.map((t, i) => (
+                {toolsLoading ? (
+                  <>
+                    <span className="sr" role="status">
+                      Loading tools…
+                    </span>
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <ToolCardSkeleton key={`sk-${i}`} index={i} />
+                    ))}
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <ToolCardSkeleton key={`sk-clone-${i}`} index={i} clone />
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    {TOOLS.map((t, i) => (
                   <ToolCard
                     key={t.id}
                     tool={t}
@@ -562,6 +586,8 @@ export function HomeView({
                     onLaunch={onLaunch}
                   />
                 ))}
+                  </>
+                )}
               </div>
             </div>
             <button
@@ -627,7 +653,8 @@ export function HomeView({
             <div className="w-meta">
               <span className="w-pill">{user.role}</span>
               <span className="w-pill">
-                <b>{ready}</b> of {LIVE.length} tools ready
+                <b>{toolsLoading ? <SkCount className="on-dark" /> : ready}</b> of{' '}
+                {toolsLoading ? '—' : LIVE.length} tools ready
               </span>
               {locked ? (
                 <span className="w-pill">
@@ -635,7 +662,8 @@ export function HomeView({
                 </span>
               ) : null}
               <span className="w-pill">
-                <b>{monthUps}</b> updates this month
+                <b>{announcementsLoading ? <SkCount className="on-dark" /> : monthUps}</b> updates
+                this month
               </span>
             </div>
           </div>
@@ -667,7 +695,7 @@ export function HomeView({
                 aria-selected={toolTab === 'ready'}
                 onClick={() => setToolTab('ready')}
               >
-                Ready<b>{buckets.ready.length}</b>
+                Ready<b>{toolsLoading ? <SkCount /> : buckets.ready.length}</b>
               </button>
               <button
                 type="button"
@@ -675,7 +703,7 @@ export function HomeView({
                 aria-selected={toolTab === 'locked'}
                 onClick={() => setToolTab('locked')}
               >
-                Locked<b>{buckets.locked.length}</b>
+                Locked<b>{toolsLoading ? <SkCount /> : buckets.locked.length}</b>
               </button>
               <button
                 type="button"
@@ -683,7 +711,7 @@ export function HomeView({
                 aria-selected={toolTab === 'soon'}
                 onClick={() => setToolTab('soon')}
               >
-                Coming soon<b>{buckets.soon.length}</b>
+                Coming soon<b>{toolsLoading ? <SkCount /> : buckets.soon.length}</b>
               </button>
               <button
                 type="button"
@@ -691,12 +719,25 @@ export function HomeView({
                 aria-selected={toolTab === 'inactive'}
                 onClick={() => setToolTab('inactive')}
               >
-                Inactive<b>{buckets.inactive.length}</b>
+                Inactive<b>{toolsLoading ? <SkCount /> : buckets.inactive.length}</b>
               </button>
             </div>
           </div>
-          <div className="tools-grid" id="toolsGrid">
-            {list.length ? (
+          <div className="tools-grid" id="toolsGrid" aria-busy={toolsLoading || undefined}>
+            {toolsLoading ? (
+              <>
+                <span className="sr" role="status">
+                  Loading tools…
+                </span>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <ToolCardSkeleton
+                    key={`sk-${i}`}
+                    index={i}
+                    hideActions={!!user && !user.isAdmin}
+                  />
+                ))}
+              </>
+            ) : list.length ? (
               list.map((t, i) => (
                 <ToolCard
                   key={t.id}
@@ -726,6 +767,7 @@ export function NewsPage({
   updates,
   user,
   error,
+  loading = false,
   filters,
   setFilters,
   onPost,
@@ -768,7 +810,16 @@ export function NewsPage({
           )}
         </div>
 
-        {top && (
+        {loading && (
+          <div aria-busy="true">
+            <span className="sr" role="status">
+              Loading updates…
+            </span>
+            <FeatureSkeleton />
+          </div>
+        )}
+
+        {top && !loading && (
           <a className="feature" href={`#update-${top.id}`}>
             <Cover update={top} />
             <div className="feature-body">
@@ -855,14 +906,22 @@ export function NewsPage({
         </div>
 
         {error && <p className="result-count" role="alert">{error}</p>}
-        <p className="result-count" aria-live="polite">
-          {filtering
-            ? `${list.length} update${list.length === 1 ? '' : 's'} match your filters`
-            : `${list.length} earlier update${list.length === 1 ? '' : 's'}`}
-        </p>
+        {!loading && (
+          <p className="result-count" aria-live="polite">
+            {filtering
+              ? `${list.length} update${list.length === 1 ? '' : 's'} match your filters`
+              : `${list.length} earlier update${list.length === 1 ? '' : 's'}`}
+          </p>
+        )}
 
         <div>
-          {list.length === 0 ? (
+          {loading ? (
+            <div aria-busy="true" aria-hidden="true">
+              {Array.from({ length: 4 }, (_, i) => (
+                <HistSkeleton key={i} index={i} />
+              ))}
+            </div>
+          ) : list.length === 0 ? (
             <div className="empty">
               <b>No updates match</b>Try another tool or a wider date range.
             </div>
@@ -903,8 +962,9 @@ export function NewsPage({
   );
 }
 
-export function ArticlePage({ update, updates, canManageUpdate, onEdit, onDelete, onOpenTool }) {
+export function ArticlePage({ update, updates, loading = false, canManageUpdate, onEdit, onDelete, onOpenTool }) {
   if (!update) {
+    if (loading) return <ArticleSkeleton />;
     return (
       <div className="page">
         <div className="wrap">

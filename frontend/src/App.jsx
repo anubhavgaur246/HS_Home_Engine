@@ -251,6 +251,8 @@ export function App() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [toolsVersion, setToolsVersion] = useState(0);
+  const [toolsLoading, setToolsLoading] = useState(true);
+  const [announcementsLoading, setAnnouncementsLoading] = useState(true);
   const AUTH_API_BASE = '/api/auth';
   const authExpiredRef = useRef(false);
 
@@ -842,6 +844,9 @@ export function App() {
         if (cancelled) return;
         setApiTools([]);
         setToolsVersion((version) => version + 1);
+      })
+      .finally(() => {
+        if (!cancelled) setToolsLoading(false);
       });
     return () => {
       cancelled = true;
@@ -876,6 +881,8 @@ export function App() {
           setPosts([]);
           setAnnouncementError(error.message || 'Unable to load updates');
         }
+      } finally {
+        if (!cancelled) setAnnouncementsLoading(false);
       }
     };
     loadAnnouncements();
@@ -1099,7 +1106,7 @@ export function App() {
         searchIndex={searchIndex}
       />
 
-      <NewsBar updates={updates} onOpenNews={() => navigate('whats-new')} />
+      <NewsBar updates={updates} loading={announcementsLoading} onOpenNews={() => navigate('whats-new')} />
 
       <main id="top">
         <div id="view">
@@ -1122,6 +1129,7 @@ export function App() {
               updates={updates}
               user={user}
               error={announcementError}
+              loading={announcementsLoading}
               filters={filters}
               setFilters={setFilters}
               onPost={openPost}
@@ -1131,6 +1139,7 @@ export function App() {
             <ArticlePage
               update={article}
               updates={updates}
+              loading={announcementsLoading}
               onOpenTool={tryOpen}
               canManageUpdate={!!user?.canPost && String(user.id) === String(article?.postedById)}
               onEdit={() => editAnnouncement(article)}
@@ -1141,6 +1150,8 @@ export function App() {
               key={user ? 'auth' : 'anon'}
               user={user}
               updates={updates}
+              toolsLoading={toolsLoading}
+              announcementsLoading={announcementsLoading}
               notify={notify}
               onOpen={tryOpen}
               onNotify={toggleNotify}

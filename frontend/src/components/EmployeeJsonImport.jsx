@@ -6,7 +6,7 @@ const TEMPLATE_JSON = JSON.stringify([
   {
     firstName: 'First name',
     lastName: 'Last name',
-    highspringEmail: 'person@highspring.com',
+    highspringEmail: 'person@highspring.in',
     email: 'person@example.com',
     ldap: 'person.ldap',
     role: 'USER',
