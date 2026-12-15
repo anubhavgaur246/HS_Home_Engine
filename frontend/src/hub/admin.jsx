@@ -1309,7 +1309,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
             enabled,
             soon: upcoming,
             inactive: !enabled && !upcoming,
-            sub: upcoming ? 'Coming soon' : enabled ? 'Live tool' : 'Inactive',
+            sub: upcoming ? 'Coming soon' : enabled ? '' : 'Inactive',
             raw: { ...(entry.raw || {}), ...payload },
           };
         }),

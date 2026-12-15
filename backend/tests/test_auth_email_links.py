@@ -50,22 +50,15 @@ class AuthEmailLinkTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             EmailLinkRequest(email="employee@@highspring.in")
 
-    def test_yopmail_domain_is_allowed_only_in_local_environment(self):
-        with patch("modules.auth.schemas.settings.ENVIRONMENT", "local"):
-            self.assertEqual(
-                LoginPayload(email="admin.highspring@yopmail.com", password="pw").email,
-                "admin.highspring@yopmail.com",
-            )
-            self.assertEqual(
-                EmailLinkRequest(email="admin.highspring@yopmail.com").email,
-                "admin.highspring@yopmail.com",
-            )
-
-        with patch("modules.auth.schemas.settings.ENVIRONMENT", "prod"):
-            with self.assertRaises(ValidationError):
-                LoginPayload(email="admin.highspring@yopmail.com", password="pw")
-            with self.assertRaises(ValidationError):
-                EmailLinkRequest(email="admin.highspring@yopmail.com")
+    def test_yopmail_domain_is_allowed_in_all_environments(self):
+        self.assertEqual(
+            LoginPayload(email="admin.highspring@yopmail.com", password="pw").email,
+            "admin.highspring@yopmail.com",
+        )
+        self.assertEqual(
+            EmailLinkRequest(email="admin.highspring@yopmail.com").email,
+            "admin.highspring@yopmail.com",
+        )
 
     @patch("modules.auth.services.EmailUtils.send_email")
     def test_auth_email_links_use_purpose_specific_link_labels(self, send_email):

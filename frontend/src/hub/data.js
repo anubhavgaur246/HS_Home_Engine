@@ -39,7 +39,7 @@ export const mapApiTools = (apiTools = []) =>
       id: `tool-${tool.id}`,
       apiId: tool.id,
       name: tool.name || 'Untitled tool',
-      sub: upcoming ? 'Coming soon' : enabled ? 'Live tool' : 'Inactive',
+      sub: upcoming ? 'Coming soon' : enabled ? '' : 'Inactive',
       accent: '#1C5BDB',
       url: tool.link || '',
       manual: tool.user_guide_url || '',

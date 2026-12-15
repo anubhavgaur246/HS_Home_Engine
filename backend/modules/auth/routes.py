@@ -37,6 +37,17 @@ def _request_link(
             error="Email delivery is not configured.",
         )
 
+    normalized_email = payload.email.strip().lower()
+    user = db.scalar(select(User).where(User.hs_email_id == normalized_email))
+    if user is None:
+        return generic_json_response(
+            success=False,
+            status_code=404,
+            message="Email is not registered.",
+            data=None,
+            error="Email is not registered.",
+        )
+
     queued = request_auth_link(db, payload.email, purpose, background_tasks)
     return generic_json_response(
         success=True,

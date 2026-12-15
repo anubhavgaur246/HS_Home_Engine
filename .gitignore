@@ -13,4 +13,4 @@ backend/**/__pycache__/
 *.py[cod]
 **/*.py[cod]
 backend/storage/*
-
+.kilo/

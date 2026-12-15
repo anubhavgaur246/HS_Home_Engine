@@ -1,14 +1,12 @@
 from pydantic import BaseModel, Field, field_validator
 import re
 
-from core.config import settings
-
 
 def validate_highspring_email(value: str) -> str:
     normalized = value.strip().lower()
-    allowed_domains = r"(?:highspring\.in|yopmail\.com)" if settings.ENVIRONMENT.strip().lower() == "local" else r"highspring\.in"
+    allowed_domains = r"(?:highspring\.in|yopmail\.com)"
     if not re.fullmatch(rf"[^@\s]+@{allowed_domains}", normalized):
-        raise ValueError("Use your @highspring.in email address" if allowed_domains == r"highspring\.in" else "Use your @highspring.in or @yopmail.com email address")
+        raise ValueError("Use your @highspring.in or @yopmail.com email address")
     return normalized
 
 

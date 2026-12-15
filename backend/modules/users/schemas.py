@@ -1,6 +1,16 @@
 from pydantic import BaseModel, Field, field_validator
+import re
 
 from shared.enums import RoleType
+
+ALLOWED_EMAIL_DOMAINS = r"(?:highspring\.in|yopmail\.com)"
+
+
+def validate_highspring_email(value: str) -> str:
+    email = value.strip().lower()
+    if not re.fullmatch(rf"[^@\s]+@{ALLOWED_EMAIL_DOMAINS}", email):
+        raise ValueError("Use your @highspring.in or @yopmail.com email address")
+    return email
 
 
 class AdminCreatePayload(BaseModel):
@@ -17,10 +27,7 @@ class AdminCreatePayload(BaseModel):
     @field_validator("hs_email_id")
     @classmethod
     def normalize_email(cls, value):
-        email = value.strip().lower()
-        if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
-            raise ValueError("Enter a valid email address")
-        return email
+        return validate_highspring_email(value)
 
 
 class HomeUserCreatePayload(BaseModel):
@@ -40,10 +47,7 @@ class HomeUserCreatePayload(BaseModel):
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value):
-        email = value.strip().lower()
-        if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
-            raise ValueError("Enter a valid email address")
-        return email
+        return validate_highspring_email(value)
 
     @field_validator(
         "first_name",
@@ -85,10 +89,7 @@ class UserUpdatePayload(BaseModel):
     def normalize_optional_email(cls, value):
         if value is None:
             return value
-        email = value.strip().lower()
-        if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
-            raise ValueError("Enter a valid email address")
-        return email
+        return validate_highspring_email(value)
 
     @field_validator("status")
     @classmethod
