@@ -1027,6 +1027,13 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
   const [tab, setTab] = useState('overview');
   const [nonTeamsphereUsers, setNonTeamsphereUsers] = useState([]);
   const [nonTeamsphereTotal, setNonTeamsphereTotal] = useState(0);
+  const [nonTeamspherePage, setNonTeamspherePage] = useState(1);
+  const [nonTeamspherePaging, setNonTeamspherePaging] = useState({
+    total: 0,
+    page: 1,
+    page_size: 20,
+    total_pages: 1,
+  });
   const [teamsphereUsers, setTeamsphereUsers] = useState([]);
   const [teamspherePage, setTeamspherePage] = useState(1);
   const [teamspherePaging, setTeamspherePaging] = useState({
@@ -1057,55 +1064,87 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
   const [addToolOpen, setAddToolOpen] = useState(false);
   const [editingTool, setEditingTool] = useState(null);
   const toastRef = useRef(toast);
-  const usersRequestRef = useRef(0);
+  const nonTeamsphereRequestRef = useRef(0);
+  const teamsphereRequestRef = useRef(0);
   toastRef.current = toast;
 
-  const loadUsers = useCallback(
+  const buildUserParams = useCallback(() => {
+    const params = new URLSearchParams();
+    params.set('search', appliedSearch.slice(0, 255));
+    if (roleFilter !== 'ALL') params.set('role', roleFilter);
+    if (statusFilter !== 'ALL') params.set('status', statusFilter);
+    return params;
+  }, [appliedSearch, roleFilter, statusFilter]);
+
+  const loadNonTeamsphereUsers = useCallback(
     async (quiet = false) => {
       if (!user?.token) {
-        usersRequestRef.current += 1;
         setNonTeamsphereUsers([]);
         setNonTeamsphereTotal(0);
+        setUsersLoading(false);
+        return;
+      }
+      const requestId = ++nonTeamsphereRequestRef.current;
+      const params = buildUserParams();
+      params.set('page', String(nonTeamspherePage));
+      setUsersLoading(true);
+      try {
+        const response = await apiFetch(`${API_BASE}/users/non-teamsphere?${params}`, {
+          headers: authHeaders(user.token),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (requestId !== nonTeamsphereRequestRef.current) return;
+        if (!response.ok || result?.success === false) {
+          throw new Error(errText(result, 'Unable to load users.'));
+        }
+        const paging = result?.data || {};
+        const users = (paging.users || []).map(mapApiUser);
+        const totalPages = Math.max(1, paging.total_pages || 1);
+        setNonTeamsphereUsers(users);
+        setNonTeamsphereTotal(paging.total ?? users.length);
+        setNonTeamspherePaging({
+          total: paging.total || 0,
+          page: paging.page || 1,
+          page_size: paging.page_size || 20,
+          total_pages: totalPages,
+        });
+        setNonTeamspherePage((current) => Math.min(current, totalPages));
+      } catch (error) {
+        if (requestId !== nonTeamsphereRequestRef.current) return;
+        setNonTeamsphereUsers([]);
+        setNonTeamsphereTotal(0);
+        if (!quiet) toastRef.current?.(error.message || 'Unable to load users.');
+      } finally {
+        if (requestId === nonTeamsphereRequestRef.current) setUsersLoading(false);
+      }
+    },
+    [user?.token, nonTeamspherePage, buildUserParams]
+  );
+
+  const loadTeamsphereUsers = useCallback(
+    async (quiet = false) => {
+      if (!user?.token) {
         setTeamsphereUsers([]);
         setUsersLoading(false);
         return;
       }
-      const requestId = ++usersRequestRef.current;
-      const params = new URLSearchParams();
-      params.set('search', appliedSearch.slice(0, 255));
-      if (roleFilter !== 'ALL') params.set('role', roleFilter);
-      if (statusFilter !== 'ALL') params.set('status', statusFilter);
-      const otherParams = new URLSearchParams(params);
-      const teamsphereParams = new URLSearchParams(params);
-      teamsphereParams.set('page', String(teamspherePage));
+      const requestId = ++teamsphereRequestRef.current;
+      const params = buildUserParams();
+      params.set('page', String(teamspherePage));
       setUsersLoading(true);
       try {
-        const [otherResponse, teamsphereResponse] = await Promise.all([
-          apiFetch(`${API_BASE}/users/non-teamsphere?${otherParams}`, {
-            headers: authHeaders(user.token),
-          }),
-          apiFetch(`${API_BASE}/users/teamsphere?${teamsphereParams}`, {
-            headers: authHeaders(user.token),
-          }),
-        ]);
-        const [otherResult, teamsphereResult] = await Promise.all([
-          otherResponse.json().catch(() => ({})),
-          teamsphereResponse.json().catch(() => ({})),
-        ]);
-        if (requestId !== usersRequestRef.current) return;
-        if (!otherResponse.ok || otherResult?.success === false) {
-          throw new Error(errText(otherResult, 'Unable to load users.'));
+        const response = await apiFetch(`${API_BASE}/users/teamsphere?${params}`, {
+          headers: authHeaders(user.token),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (requestId !== teamsphereRequestRef.current) return;
+        if (!response.ok || result?.success === false) {
+          throw new Error(errText(result, 'Unable to load users.'));
         }
-        if (!teamsphereResponse.ok || teamsphereResult?.success === false) {
-          throw new Error(errText(teamsphereResult, 'Unable to load users.'));
-        }
-
-        const paging = teamsphereResult?.data || {};
-        const otherUsers = (otherResult?.data?.users || []).map(mapApiUser);
+        const paging = result?.data || {};
+        const users = (paging.users || []).map(mapApiUser);
         const totalPages = Math.max(1, paging.total_pages || 1);
-        setNonTeamsphereUsers(otherUsers);
-        setNonTeamsphereTotal(otherResult?.data?.total ?? otherUsers.length);
-        setTeamsphereUsers((paging.users || []).map(mapApiUser));
+        setTeamsphereUsers(users);
         setTeamspherePaging({
           total: paging.total || 0,
           page: paging.page || 1,
@@ -1114,21 +1153,20 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         });
         setTeamspherePage((current) => Math.min(current, totalPages));
       } catch (error) {
-        if (requestId !== usersRequestRef.current) return;
-        setNonTeamsphereUsers([]);
-        setNonTeamsphereTotal(0);
+        if (requestId !== teamsphereRequestRef.current) return;
         setTeamsphereUsers([]);
         if (!quiet) toastRef.current?.(error.message || 'Unable to load users.');
       } finally {
-        if (requestId === usersRequestRef.current) setUsersLoading(false);
+        if (requestId === teamsphereRequestRef.current) setUsersLoading(false);
       }
     },
-    [user?.token, teamspherePage, appliedSearch, roleFilter, statusFilter]
+    [user?.token, teamspherePage, buildUserParams]
   );
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setTeamspherePage(1);
+      setNonTeamspherePage(1);
       setAppliedSearch(userSearch.trim());
     }, 250);
     return () => clearTimeout(timer);
@@ -1167,12 +1205,19 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
   }, [user?.token]);
 
   useEffect(() => {
-    loadUsers();
+    loadNonTeamsphereUsers();
+  }, [loadNonTeamsphereUsers]);
+
+  useEffect(() => {
+    loadTeamsphereUsers();
+  }, [loadTeamsphereUsers]);
+
+  useEffect(() => {
     loadTools();
     loadBugs();
     window.addEventListener(BUGS_CHANGED_EVENT, loadBugs);
     return () => window.removeEventListener(BUGS_CHANGED_EVENT, loadBugs);
-  }, [loadUsers, loadTools, loadBugs]);
+  }, [loadTools, loadBugs]);
 
   const allUsers = useMemo(
     () => [
@@ -1189,6 +1234,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
     setUserSearch('');
     setAppliedSearch('');
     setTeamspherePage(1);
+    setNonTeamspherePage(1);
     setRoleFilter('ALL');
     setStatusFilter('ALL');
   };
@@ -1429,7 +1475,8 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
         if (!response.ok || result?.success === false) {
           throw new Error(errText(result, 'Unable to remove this user.'));
         }
-        await loadUsers();
+        await loadNonTeamsphereUsers();
+        await loadTeamsphereUsers();
       } catch (error) {
         toast?.(error.message || 'Unable to remove this user.');
         return;
@@ -1446,7 +1493,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
       setNonTeamsphereUsers((current) => [...current, row]);
       return;
     }
-    await loadUsers();
+    await loadNonTeamsphereUsers();
   };
 
   const saveEditedUser = (updated) => {
@@ -1818,6 +1865,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               value={roleFilter}
               onChange={(event) => {
                 setTeamspherePage(1);
+                setNonTeamspherePage(1);
                 setRoleFilter(event.target.value);
               }}
               aria-label="Filter by role"
@@ -1834,6 +1882,7 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
               value={statusFilter}
               onChange={(event) => {
                 setTeamspherePage(1);
+                setNonTeamspherePage(1);
                 setStatusFilter(event.target.value);
               }}
               aria-label="Filter by member status"
@@ -1877,6 +1926,39 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                 {renderUserRows(filteredOtherUsers, 'No users match your search or filters.')}
               </tbody>
             </table>
+            </div>
+            <div className="a-pagination">
+              <span>
+                Page {nonTeamspherePaging.page} of {nonTeamspherePaging.total_pages} ·{' '}
+                {nonTeamspherePaging.page_size} users per page
+              </span>
+              <div className="a-pagination-actions">
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={usersLoading || nonTeamspherePaging.page <= 1}
+                  onClick={() =>
+                    setNonTeamspherePage((current) => Math.max(1, current - 1))
+                  }
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={
+                    usersLoading ||
+                    nonTeamspherePaging.page >= nonTeamspherePaging.total_pages
+                  }
+                  onClick={() =>
+                    setNonTeamspherePage((current) =>
+                      Math.min(nonTeamspherePaging.total_pages, current + 1)
+                    )
+                  }
+                >
+                  Next
+                </button>
+              </div>
             </div>
           </section>
 

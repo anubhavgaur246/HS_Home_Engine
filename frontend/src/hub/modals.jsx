@@ -292,10 +292,11 @@ export function LoginModal({
   const submitLinkRequest = async (e) => {
     e.preventDefault();
     const normalizedEmail = email.trim().toLowerCase();
-    const allowedEmail = normalizedEmail.endsWith('@highspring.in') ||
+    const domain = normalizedEmail.split('@')[1] || '';
+    const allowedEmail = domain.startsWith('highspring.') ||
       normalizedEmail.endsWith('@yopmail.com');
     if (!allowedEmail) {
-      setErrorMsg('Use your @highspring.in or @yopmail.com email address.');
+      setErrorMsg('Use your @highspring.* or @yopmail.com email address.');
       setError(true);
       return;
     }
