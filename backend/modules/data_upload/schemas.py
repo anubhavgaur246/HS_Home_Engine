@@ -45,7 +45,15 @@ class EmployeeImportPayload(RootModel[Annotated[list[EmployeeImport], Field(min_
         return value
 
 
+class EmployeeImportMissingEmail(BaseModel):
+    email: str | None = Field(default=None, max_length=255)
+    first_name: str | None = Field(default=None, alias="firstName", max_length=100)
+    last_name: str | None = Field(default=None, alias="lastName", max_length=100)
+    ldap: str | None = Field(default=None, max_length=100)
+
+
 class EmployeeImportResult(BaseModel):
     created: int
     skipped: int
     skipped_missing_email: int = 0
+    missing_highspring_emails: list[EmployeeImportMissingEmail] = Field(default_factory=list)

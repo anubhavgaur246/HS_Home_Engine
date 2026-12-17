@@ -177,7 +177,9 @@ def update_user(
     _: User = Depends(require_super_admin),
 ):
     try:
-        data = update_user_service(db, user_id, payload)
+        data = update_user_service(
+            db, user_id, payload, allow_hs_email_change=True
+        )
         return generic_json_response(
             success=True,
             status_code=200,

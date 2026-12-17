@@ -251,7 +251,13 @@ def create_admin_service(db: Session, payload: AdminCreatePayload):
     return serialize_user(admin)
 
 
-def update_user_service(db: Session, user_id: int, payload: UserUpdatePayload):
+def update_user_service(
+    db: Session,
+    user_id: int,
+    payload: UserUpdatePayload,
+    *,
+    allow_hs_email_change: bool = False,
+):
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
@@ -259,7 +265,11 @@ def update_user_service(db: Session, user_id: int, payload: UserUpdatePayload):
     changes = payload.model_dump(exclude_unset=True)
     status = changes.pop("status", None)
 
-    if "hs_email_id" in changes and changes.pop("hs_email_id") != user.hs_email_id:
+    if (
+        "hs_email_id" in changes
+        and changes["hs_email_id"] != user.hs_email_id
+        and not allow_hs_email_change
+    ):
         raise HTTPException(status_code=400, detail="Email address cannot be changed")
 
     if changes.get("role") == RoleType.SUPER_ADMIN:
