@@ -2,11 +2,13 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, Up
 from sqlalchemy.orm import Session
 
 from core.database import get_db
+from core.security import require_external_api_key
 from modules.users.models import User
 from shared.constants import ResponseMessageConstants
 from shared.utils import generic_json_response
 from .schemas import (
     AdminCreatePayload,
+    ExternalUserUpdatePayload,
     HomeUserCreatePayload,
     ToolCreatePayload,
     ToolUpdatePayload,
@@ -26,6 +28,7 @@ from .services import (
     replace_tool_service,
     require_super_admin,
     update_tool_service,
+    update_user_by_email_service,
     update_user_service,
 )
 
@@ -172,6 +175,85 @@ def update_user(
     payload: UserUpdatePayload,
     db: Session = Depends(get_db),
     _: User = Depends(require_super_admin),
+):
+    try:
+        data = update_user_service(db, user_id, payload)
+        return generic_json_response(
+            success=True,
+            status_code=200,
+            message=ResponseMessageConstants.USER_UPDATED,
+            data=data,
+            error=None,
+        )
+    except HTTPException as exc:
+        return generic_json_response(
+            success=False,
+            status_code=exc.status_code,
+            message=str(exc.detail),
+            data=None,
+            error=str(exc.detail),
+        )
+
+
+@router.post("/external/users")
+def create_external_user(
+    payload: HomeUserCreatePayload,
+    db: Session = Depends(get_db),
+    _: bool = Depends(require_external_api_key),
+):
+    try:
+        data = create_home_user_service(db, payload)
+        return generic_json_response(
+            success=True,
+            status_code=201,
+            message=ResponseMessageConstants.USER_CREATED,
+            data=data,
+            error=None,
+        )
+    except HTTPException as exc:
+        return generic_json_response(
+            success=False,
+            status_code=exc.status_code,
+            message=str(exc.detail),
+            data=None,
+            error=str(exc.detail),
+        )
+
+
+@router.patch("/external/users/by-email/{email}")
+@router.put("/external/users/by-email/{email}")
+def update_external_user_by_email(
+    email: str,
+    payload: ExternalUserUpdatePayload,
+    db: Session = Depends(get_db),
+    _: bool = Depends(require_external_api_key),
+):
+    try:
+        data = update_user_by_email_service(db, email, payload)
+        return generic_json_response(
+            success=True,
+            status_code=200,
+            message=ResponseMessageConstants.USER_UPDATED,
+            data=data,
+            error=None,
+        )
+    except HTTPException as exc:
+        return generic_json_response(
+            success=False,
+            status_code=exc.status_code,
+            message=str(exc.detail),
+            data=None,
+            error=str(exc.detail),
+        )
+
+
+@router.patch("/external/users/{user_id}")
+@router.put("/external/users/{user_id}")
+def update_external_user(
+    user_id: int,
+    payload: ExternalUserUpdatePayload,
+    db: Session = Depends(get_db),
+    _: bool = Depends(require_external_api_key),
 ):
     try:
         data = update_user_service(db, user_id, payload)

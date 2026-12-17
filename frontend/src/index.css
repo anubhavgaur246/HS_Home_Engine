@@ -908,7 +908,7 @@ a.upd{text-decoration:none;color:var(--ink)}
 .tool-form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
 .tool-image-field{display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 16px;border:1.5px solid var(--line);border-radius:18px;background:var(--surface-2);color:var(--muted);font-size:14px;font-weight:600}
 .tool-image-field input{max-width:100%;font:inherit;color:var(--ink)}
-.tool-image-field img{width:44px;height:44px;border-radius:12px;object-fit:cover;border:1px solid var(--line)}
+.tool-image-field img,.tool-image-field video{width:44px;height:44px;border-radius:12px;object-fit:cover;border:1px solid var(--line)}
 @media (max-width:640px){.tool-form{grid-template-columns:1fr}.tool-form .full{grid-column:1}}
 
 .admin-view{max-width:1180px;margin:0 auto;padding:28px 20px 64px}

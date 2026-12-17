@@ -6,6 +6,9 @@ const API_ORIGIN = (
   configuredApiOrigin || (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '')
 ).replace(/\/+$/, '');
 
+export const isVideoMediaUrl = (url) =>
+  /\.(webm|mp4)(?:[?#].*)?$/i.test(String(url || ''));
+
 export const resolveMediaUrl = (url) => {
   const value = String(url || '').trim();
   if (!value) return '';

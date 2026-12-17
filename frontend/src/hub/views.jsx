@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ARROW,
   BACK,
@@ -24,6 +24,7 @@ import {
   first,
   fmt,
   initials,
+  isVideoMediaUrl,
   iso,
   monthKey,
   pd,
@@ -71,6 +72,56 @@ export function Tag({ id }) {
     <span className="tag" style={{ '--accent': t.accent }}>
       {t.name}
     </span>
+  );
+}
+
+function ToolCoverMedia({ src }) {
+  const mediaRef = useRef(null);
+  const [active, setActive] = useState(false);
+  const isVideo = isVideoMediaUrl(src);
+
+  useEffect(() => {
+    if (!isVideo || active) return undefined;
+    const node = mediaRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setActive(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setActive(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '240px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [active, isVideo]);
+
+  useEffect(() => {
+    if (active && !reduce) {
+      mediaRef.current?.play().catch(() => {});
+    }
+  }, [active]);
+
+  if (!isVideo) {
+    return <img className="tc-cover-img" src={src} alt="" loading="lazy" decoding="async" />;
+  }
+
+  return (
+    <video
+      ref={mediaRef}
+      className="tc-cover-img"
+      src={active ? src : undefined}
+      autoPlay={active && !reduce}
+      muted
+      loop
+      playsInline
+      preload={active ? 'auto' : 'none'}
+      aria-hidden="true"
+    />
   );
 }
 
@@ -260,7 +311,7 @@ export function ToolCard({
     >
       <div className="tc-cover">
         {t.imageUrl ? (
-          <img className="tc-cover-img" src={t.imageUrl} alt="" />
+          <ToolCoverMedia src={t.imageUrl} />
         ) : (
           <Raw html={ILLO[t.iconKey || t.id] || ILLO.hub} />
         )}

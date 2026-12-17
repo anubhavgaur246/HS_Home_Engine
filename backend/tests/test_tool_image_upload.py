@@ -29,6 +29,17 @@ class ToolImageStorageTests(unittest.TestCase):
         self.assertEqual(stored_content, content)
         self.assertEqual(content_type, "image/gif")
 
+    def test_webm_upload_is_stored_and_served_as_webm(self):
+        content = b"\x1a\x45\xdf\xa3" + b"\x00" * 32
+        upload = UploadFile(filename="demo.webm", file=io.BytesIO(content))
+
+        media_url = asyncio.run(upload_tool_image(upload))
+        filename = media_url.removeprefix("/api/tools/media/")
+        stored_content, content_type = download_tool_image(filename)
+
+        self.assertEqual(stored_content, content)
+        self.assertEqual(content_type, "video/webm")
+
     def test_gif_upload_rejects_invalid_signature(self):
         upload = UploadFile(filename="demo.gif", file=io.BytesIO(b"not a gif"))
 

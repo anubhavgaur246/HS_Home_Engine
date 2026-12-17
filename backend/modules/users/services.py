@@ -12,6 +12,7 @@ from modules.users.models import Tools, User
 from shared.enums import RoleType
 from .schemas import (
     AdminCreatePayload,
+    ExternalUserUpdatePayload,
     HomeUserCreatePayload,
     ToolCreatePayload,
     ToolUpdatePayload,
@@ -280,6 +281,18 @@ def update_user_service(db: Session, user_id: int, payload: UserUpdatePayload):
         raise HTTPException(status_code=409, detail="A user with that email already exists") from exc
 
     return serialize_user(user)
+
+
+def update_user_by_email_service(
+    db: Session, email: str, payload: ExternalUserUpdatePayload
+):
+    normalized_email = email.strip().lower()
+    user_id = db.scalar(
+        select(User.id).where(User.hs_email_id == normalized_email)
+    )
+    if user_id is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return update_user_service(db, user_id, payload)
 
 
 def delete_user_service(db: Session, user_id: int, actor_id: int):

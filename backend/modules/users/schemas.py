@@ -102,6 +102,16 @@ class UserUpdatePayload(BaseModel):
         return status.title()
 
 
+class ExternalUserUpdatePayload(UserUpdatePayload):
+    ldap: str | None = Field(default=None, max_length=100)
+    google_email: str | None = Field(default=None, max_length=255)
+
+    @field_validator("ldap", "google_email")
+    @classmethod
+    def normalize_external_optional_fields(cls, value):
+        return value.strip() or None if value is not None else None
+
+
 class ToolUpdatePayload(BaseModel):
     is_product_live: bool | None = None
     is_upcoming: bool | None = None

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './modals';
 import { ICONS, SPARK } from './icons';
-import { BUGS_CHANGED_EVENT, TOOLS, setApiTools } from './data';
+import { BUGS_CHANGED_EVENT, TOOLS, isVideoMediaUrl, setApiTools } from './data';
 import { Raw } from './parts';
 import { apiFetch } from '../auth';
 
@@ -381,6 +381,9 @@ function AddToolModal({ open, onClose, user, onAdded, toast }) {
     }
   };
 
+  const previewIsVideo =
+    imageFile?.type?.startsWith('video/') || isVideoMediaUrl(imageFile?.name);
+
   return (
     <Modal open={open} onClose={onClose} className="add-tool-modal" labelledBy="atTitle">
       {success ? (
@@ -424,15 +427,19 @@ function AddToolModal({ open, onClose, user, onAdded, toast }) {
                 <label>Description</label>
               </div>
               <label className="tool-image-field full">
-                <span>Tool image or GIF (optional)</span>
+                <span>Tool image, GIF or WebM (optional)</span>
                 <input
                   type="file"
-                  accept=".jpg,.jpeg,.png,.webp,.gif"
+                  accept=".jpg,.jpeg,.png,.webp,.gif,.webm,video/webm"
                   onChange={selectImage}
                   disabled={busy}
                 />
                 {imagePreview ? (
-                  <img src={imagePreview} alt="Selected tool preview" />
+                  previewIsVideo ? (
+                    <video src={imagePreview} muted loop playsInline autoPlay />
+                  ) : (
+                    <img src={imagePreview} alt="Selected tool preview" />
+                  )
                 ) : null}
               </label>
               <label className="switch">
