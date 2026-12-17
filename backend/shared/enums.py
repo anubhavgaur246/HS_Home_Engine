@@ -11,6 +11,7 @@ class RoleType(str, Enum):
     HR = "HR"
     TA = "TA"
     CO_LEAD = "CO_LEAD"
+    DEMO_USER = "DEMO_USER"
 
 
 class AnnouncementType(str, Enum):

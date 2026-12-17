@@ -1,5 +1,6 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.config import settings
@@ -7,6 +8,7 @@ from core.database import get_db
 from core.security import hash_password
 from modules.users.models import User
 from shared.constants import ResponseMessageConstants
+from shared.enums import RoleType
 from shared.utils import generic_json_response
 from .schemas import EmailLinkCompletion, EmailLinkRequest, LoginPayload, ResetPasswordPayload
 from .services import (
@@ -17,6 +19,8 @@ from .services import (
     ensure_super_admin,
     request_auth_link,
 )
+
+TEMPORARY_PASSWORD = "temporary_password"
 
 
 router = APIRouter(prefix="/auth")
@@ -40,12 +44,48 @@ def _request_link(
     normalized_email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.hs_email_id == normalized_email))
     if user is None:
+        domain = normalized_email.split("@", 1)[1] if "@" in normalized_email else ""
+        if purpose == "setup" and domain.startswith("highspring."):
+            local_part = normalized_email.split("@", 1)[0]
+            if "." in local_part:
+                first_name, last_name = local_part.split(".", 1)
+            else:
+                first_name, last_name = local_part, None
+            demo_user = User(
+                hs_email_id=normalized_email,
+                password=hash_password(TEMPORARY_PASSWORD),
+                first_name=first_name,
+                last_name=last_name,
+                role=RoleType.DEMO_USER,
+                from_teamsphere=False,
+                is_password_reset_required=True,
+            )
+            db.add(demo_user)
+            try:
+                db.commit()
+                db.refresh(demo_user)
+            except IntegrityError:
+                db.rollback()
+                demo_user = db.scalar(select(User).where(User.hs_email_id == normalized_email))
+                if demo_user is None:
+                    raise
+            user = demo_user
+        else:
+            return generic_json_response(
+                success=False,
+                status_code=404,
+                message="Email is not registered.",
+                data=None,
+                error="Email is not registered.",
+            )
+
+    if purpose == "setup" and not user.is_password_reset_required:
         return generic_json_response(
             success=False,
-            status_code=404,
-            message="Email is not registered.",
+            status_code=400,
+            message="This account is already set up.",
             data=None,
-            error="Email is not registered.",
+            error="This account is already set up.",
         )
 
     queued = request_auth_link(db, payload.email, purpose, background_tasks)

@@ -3,13 +3,13 @@ import re
 
 from shared.enums import RoleType
 
-ALLOWED_EMAIL_DOMAINS = r"(?:highspring\.in|yopmail\.com)"
+ALLOWED_EMAIL_DOMAINS = r"(?:highspring\.[^@\s]+|yopmail\.com)"
 
 
 def validate_highspring_email(value: str) -> str:
     email = value.strip().lower()
     if not re.fullmatch(rf"[^@\s]+@{ALLOWED_EMAIL_DOMAINS}", email):
-        raise ValueError("Use your @highspring.in or @yopmail.com email address")
+        raise ValueError("Use your @highspring.* or @yopmail.com email address")
     return email
 
 

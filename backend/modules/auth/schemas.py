@@ -4,9 +4,9 @@ import re
 
 def validate_highspring_email(value: str) -> str:
     normalized = value.strip().lower()
-    allowed_domains = r"(?:highspring\.in|yopmail\.com)"
+    allowed_domains = r"(?:highspring\.[^@\s]+|yopmail\.com)"
     if not re.fullmatch(rf"[^@\s]+@{allowed_domains}", normalized):
-        raise ValueError("Use your @highspring.in or @yopmail.com email address")
+        raise ValueError("Use your @highspring.* or @yopmail.com email address")
     return normalized
 
 

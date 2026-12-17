@@ -188,12 +188,25 @@ def list_teamsphere_users_service(
     }
 
 
-def list_non_teamsphere_users_service(db: Session, search: str, role: str = "", status: str = ""):
+def list_non_teamsphere_users_service(
+    db: Session, search: str, page: int, role: str = "", status: str = ""
+):
     filters = [User.from_teamsphere.is_(False), *_user_filters(search, role, status)]
-    users = db.scalars(select(User).where(*filters).order_by(User.id)).all()
+
+    total = db.scalar(select(func.count()).select_from(User).where(*filters)) or 0
+    users = db.scalars(
+        select(User)
+        .where(*filters)
+        .order_by(User.id)
+        .offset((page - 1) * USER_PAGE_SIZE)
+        .limit(USER_PAGE_SIZE)
+    ).all()
     return {
         "users": [serialize_user(user) for user in users],
-        "total": len(users),
+        "total": total,
+        "page": page,
+        "page_size": USER_PAGE_SIZE,
+        "total_pages": max(1, math.ceil(total / USER_PAGE_SIZE)),
     }
 
 
