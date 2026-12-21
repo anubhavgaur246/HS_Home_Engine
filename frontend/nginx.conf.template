@@ -18,7 +18,7 @@ server {
         proxy_send_timeout 300s;
     }
 
-    location ~ ^/(auth|users|bugs|announcements|tools|data-upload|health)(/|$) {
+    location ~ ^/(auth|users|bugs|announcements|tools|data-upload|chatbot|health)(/|$) {
         proxy_pass ${BACKEND_URL};
         proxy_http_version 1.1;
         proxy_ssl_server_name on;

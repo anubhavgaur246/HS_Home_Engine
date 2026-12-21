@@ -19,6 +19,7 @@ import {
   PLAY,
   SW,
 } from './hub/icons';
+import { HubAssistant } from './components/HubAssistant';
 import {
   HUB,
   T,
@@ -1203,6 +1204,7 @@ export function App() {
         }}
       />
       <Toasts items={toasts} />
+      <HubAssistant />
     </>
   );
 }

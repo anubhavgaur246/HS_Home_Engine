@@ -118,9 +118,11 @@ def request_auth_link(
     email: str,
     purpose: str,
     background_tasks: BackgroundTasks | None = None,
+    user: User | None = None,
 ) -> bool:
     normalized_email = email.strip().lower()
-    user = db.scalar(select(User).where(User.hs_email_id == normalized_email))
+    if user is None:
+        user = db.scalar(select(User).where(User.hs_email_id == normalized_email))
     if user is None or (purpose == "setup" and not user.is_password_reset_required):
         return False
 

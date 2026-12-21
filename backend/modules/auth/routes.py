@@ -88,7 +88,7 @@ def _request_link(
             error="This account is already set up.",
         )
 
-    queued = request_auth_link(db, payload.email, purpose, background_tasks)
+    queued = request_auth_link(db, payload.email, purpose, background_tasks, user=user)
     return generic_json_response(
         success=True,
         status_code=200,
@@ -153,7 +153,7 @@ def login(
 
         if user.is_password_reset_required:
             setup_link_sent = request_auth_link(
-                db, user.hs_email_id, "setup", background_tasks
+                db, user.hs_email_id, "setup", background_tasks, user=user
             )
             return generic_json_response(
                 success=True,

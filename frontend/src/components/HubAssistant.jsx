@@ -13,10 +13,13 @@ import {
   Star,
   BrainCircuit,
   FileText,
+  Link2,
+  Video,
 } from 'lucide-react';
-import { TOOLS, USER_MANUALS } from '../config/tools';
+import { fetchChatbotFaqs, fetchChatbotTools, queryChatbot } from '../api/chatbot';
 
-export function HubAssistant({ isOpen, onClose, onOpen }) {
+export function HubAssistant() {
+  const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
@@ -27,8 +30,12 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
   ]);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [faqs, setFaqs] = useState([]);
+  const [tools, setTools] = useState([]);
+  const [toolsLoaded, setToolsLoaded] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const toolMenuSentRef = useRef(false);
 
   // Auto-scroll on new messages
   const scrollToBottom = () => {
@@ -46,17 +53,170 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
-        onClose();
+        setIsOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
-  const generateBotResponse = (query) => {
+  // Fetch FAQs and tools on mount
+  useEffect(() => {
+    let cancelled = false;
+    const loadData = async () => {
+      try {
+        const [faqsData, toolsData] = await Promise.all([
+          fetchChatbotFaqs(),
+          fetchChatbotTools(),
+        ]);
+        if (!cancelled) {
+          setFaqs(faqsData);
+          setTools(toolsData);
+          setToolsLoaded(true);
+        }
+      } catch (error) {
+        console.error('Failed to load chatbot data:', error);
+        if (!cancelled) {
+          setToolsLoaded(true);
+        }
+      }
+    };
+    loadData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Offer clickable tool options once tools are loaded and the chat is open.
+  // Resets when chat closes so the tool menu reappears on every open / refresh.
+  useEffect(() => {
+    if (!isOpen) {
+      toolMenuSentRef.current = false;
+      return;
+    }
+    if (toolsLoaded && tools.length > 0 && !toolMenuSentRef.current) {
+      toolMenuSentRef.current = true;
+      sendToolOptions();
+    }
+  }, [isOpen, toolsLoaded, tools.length]);
+
+  // Map FAQ key to label for display
+  const getFaqLabel = (key) => {
+    const faq = faqs.find((f) => f.key === key);
+    return faq?.label || key;
+  };
+
+  // Map tool ID to tool object
+  const getToolById = (id) => tools.find((t) => t.id === id);
+
+  const uid = () => Math.random().toString(36).slice(2);
+
+  // Build clickable action links from a query response
+  const buildToolActions = (data, faqType) => {
+    const actions = [];
+    if (faqType === 'video_demo') {
+      if (data.video_url)
+        actions.push({ type: 'tool', label: 'Watch video demo', subtitle: 'Video link', url: data.video_url });
+    } else if (faqType === 'tool_overview') {
+      if (data.link) actions.push({ type: 'tool', label: 'Open tool / demo link', subtitle: 'Direct link', url: data.link });
+      if (data.video_url) actions.push({ type: 'tool', label: 'Watch video demo', subtitle: 'Video link', url: data.video_url });
+      if (data.user_guide_url) actions.push({ type: 'manual', label: 'Open user guide', subtitle: 'Documentation', url: data.user_guide_url });
+    }
+    return actions;
+  };
+
+  const buildToolText = (data, faqType) => {
+    const name = data.tool_name || data.name || 'This tool';
+    if (faqType === 'video_demo') {
+      return data.video_url
+        ? `### ${name} — Video demo\n\nHere is the video demo link:`
+        : `### ${name}\n\nNo video demo is available for this tool.`;
+    }
+    const parts = [`### ${name} — Demo / overview`];
+    if (data.link) parts.push(`**Tool / demo link:** ${data.link}`);
+    if (data.video_url) parts.push(`**Video demo:** ${data.video_url}`);
+    if (data.user_guide_url) parts.push(`**User guide:** ${data.user_guide_url}`);
+    return parts.join('\n\n');
+  };
+
+  // Ask the user which tool they want links for, as clickable chatbot options
+  const sendToolOptions = () => {
+    if (!toolsLoaded || tools.length === 0) return;
+    const quickReplies = tools.map((t) => ({
+      id: `tool-${t.id}`,
+      label: t.name,
+      toolId: t.id,
+      onClick: () => handleToolSelect(t.id, t.name),
+    }));
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: uid(),
+        sender: 'bot',
+        text: 'Here are the available tools. Pick one to get its demo and video links.',
+        quickReplies,
+      },
+    ]);
+  };
+
+  // Handle a tool being clicked in the chatbot
+  const handleToolSelect = (toolId, toolName) => {
+    setMessages((prev) => [
+      ...prev,
+      { id: uid(), sender: 'user', text: toolName },
+      {
+        id: uid(),
+        sender: 'bot',
+        text: `You picked **${toolName}**. What do you need?`,
+        quickReplies: [
+          { id: `video-${toolId}`, label: '🎥 Video demo URL', faqType: 'video_demo', toolId, onClick: () => fetchToolUrls(toolId, 'video_demo', toolName) },
+          { id: `overview-${toolId}`, label: '🔗 Demo / overview URL', faqType: 'tool_overview', toolId, onClick: () => fetchToolUrls(toolId, 'tool_overview', toolName) },
+        ],
+      },
+    ]);
+  };
+
+  // Fetch URLs for the chosen tool and reply in-chat
+  const fetchToolUrls = async (toolId, faqType, toolName) => {
+    setIsTyping(true);
+    try {
+      const data = await queryChatbot(Number(toolId), faqType);
+      const actions = buildToolActions(data, faqType);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: uid(),
+          sender: 'bot',
+          text: buildToolText(data, faqType),
+          actions,
+        },
+      ]);
+    } catch (error) {
+      console.error('Chatbot tool URL fetch failed:', error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: uid(),
+          sender: 'bot',
+          text: `### Error\n\nUnable to fetch URLs for ${toolName}. Please try again.`,
+          actions: [],
+        },
+      ]);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  // Map user query to FAQ type
+  const mapQueryToFaqType = (query) => {
     const q = query.toLowerCase().trim();
-
-    // 1. Manuals / Documentation queries
+    
+    // Video demo
+    if (q.includes('video') || q.includes('demo') || q.includes('walkthrough')) {
+      return 'video_demo';
+    }
+    
+    // User guide / manual
     if (
       q.includes('manual') ||
       q.includes('guide') ||
@@ -64,191 +224,223 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
       q.includes('documentation') ||
       q.includes('user manual')
     ) {
-      if (q.includes('interview') || q.includes('schedule') || q.includes('career')) {
-        return {
-          text: `### Career Portal: Enterprise User Guide & Operations Manual\n\nThis official operations guide covers:\n• **Interviewer Panels**: Configuring availability and interviewer routing\n• **Calendar Synchronization**: Automated Outlook & Google Calendar integrations\n• **Candidate Workflow**: Automated notifications, reminder sequences, and reschedule management\n• **Panel Calibrations**: Interviewer assignments and room reservations`,
-          actions: [
-            {
-              type: 'manual',
-              label: 'Open Interview Operations Manual',
-              subtitle: 'Official Google Docs Guide',
-              url: USER_MANUALS.INTERVIEW_SCHEDULING.url,
-            },
-            {
-              type: 'tool',
-              label: 'Launch Interview Scheduling Portal',
-              subtitle: 'Staffing Portal Endpoint',
-              url: TOOLS[0].url,
-            },
-          ],
-        };
-      }
-
-      if (q.includes('rating') || q.includes('ratting') || q.includes('performance') || q.includes('eval')) {
-        return {
-          text: `### Employee Performance Hub: Operations & Rating Manual\n\nThis official enterprise guide details:\n• **Score Normalization**: Standardized rating scales and algorithmic score leveling\n• **Consensus Workflows**: Automated debrief compilations and reviewer calibrations\n• **Scorecard Audits**: Real-time evaluation histories and unconscious bias mitigation\n• **Talent Calibrations**: Post-interview decision matrices`,
-          actions: [
-            {
-              type: 'manual',
-              label: 'Open Rating Operations Manual',
-              subtitle: 'Official Google Docs Guide',
-              url: USER_MANUALS.RATING_AUTOMATION.url,
-            },
-            {
-              type: 'tool',
-              label: 'Launch Rating Automation Tool',
-              subtitle: 'Evaluation Portal Endpoint',
-              url: TOOLS[2].url,
-            },
-          ],
-        };
-      }
-
-      return {
-        text: `### Official Highspring Operations Manuals\n\nSelect an enterprise manual below to open the complete Google Docs documentation:`,
-        actions: [
-          {
-            type: 'manual',
-            label: 'Career Portal: Enterprise User Guide & Operations Manual',
-            subtitle: 'Interview scheduling, panel routing, and calendar sync',
-            url: USER_MANUALS.INTERVIEW_SCHEDULING.url,
-          },
-          {
-            type: 'manual',
-            label: 'Employee Performance Hub: Rating & Operations Guide',
-            subtitle: 'Scorecard compilation, consensus calibrations, and rubrics',
-            url: USER_MANUALS.RATING_AUTOMATION.url,
-          },
-        ],
-      };
+      return 'user_guide';
     }
-
-    // 2. Overview / "What does this app do" / "Overview of this app"
+    
+    // Tool overview
     if (
       q.includes('overview') ||
       q.includes('what does this app do') ||
       q.includes('what is this') ||
       q.includes('about') ||
       q.includes('purpose') ||
-      q.includes('all apps')
+      q.includes('all apps') ||
+      q.includes('capabilities')
     ) {
-      return {
-        text: `### Highspring Digital Solutions Hub Overview\n\n1. **Staffing Solution - Interview**: Candidate interview coordination and calendar sync.\n2. **Recruitment Solution - HAT**: Structured assessments for interns and entry-level engineers.\n3. **Performance Evaluation Solution - Rating**: Scorecard compilation and rating normalization.\n\nMore AI solutions are coming soon (Quality AI).`,
-        quickReplies: [
-          "Open User Manuals",
-          "Interview Tool Details",
-          "Rating Tool Details",
-          "HAT Tool Details",
-        ],
-      };
+      return 'tool_overview';
     }
-
-    // 3. Interview Scheduling
+    
+    // POC contact
+    if (
+      q.includes('poc') ||
+      q.includes('point of contact') ||
+      q.includes('contact') ||
+      q.includes('owner') ||
+      q.includes('who owns')
+    ) {
+      return 'poc_contact';
+    }
+    
+    // Interview tool queries
     if (q.includes('interview') || q.includes('scheduling') || q.includes('schedule') || q.includes('calendar')) {
-      const tool = TOOLS.find((t) => t.id === 'interview');
-      return {
-        text: `### ${tool.name}\n\n**Purpose**: ${tool.purpose}\n\n**Core Capabilities**:\n• **Multi-Panel Coordination**: Orchestrates schedules across diverse interviewer panels\n• **Calendar Sync**: Live two-way integration with Outlook and Google Calendar\n• **Automated Notifications**: Automated candidate invitations and confirmation links`,
-        actions: [
-          {
-            type: 'tool',
-            label: 'Launch Interview Scheduling Portal',
-            subtitle: 'Direct SSO Hand-off',
-            url: tool.url,
-          },
-          {
-            type: 'manual',
-            label: 'Open Interview Operations Manual',
-            subtitle: 'Official Google Docs Guide',
-            url: tool.manualUrl,
-          },
-        ],
-      };
+      return 'tool_overview'; // Will be handled with tool detection
+    }
+    
+    // Rating tool queries
+    if (q.includes('rating') || q.includes('ratting') || q.includes('performance') || q.includes('score') || q.includes('eval')) {
+      return 'tool_overview';
+    }
+    
+    // HAT/Assessment queries
+    if (q.includes('assessment') || q.includes('hiring') || q.includes('evaluat') || q.includes('test') || q.includes('hat')) {
+      return 'tool_overview';
+    }
+    
+    return null;
+  };
+
+  // Detect which tool the user is asking about
+  const detectToolId = (query) => {
+    const q = query.toLowerCase().trim();
+
+    // Keyword patterns → substrings to look for in actual tool names
+    const keywordMap = [
+      {
+        keywords: [/staffing|interview|scheduling|schedule|calendar|candidate/],
+        nameMatch: ['staffing', 'interview'],
+      },
+      {
+        keywords: [/rating|ratting|performance|evaluation|score|eval|scorecard/],
+        nameMatch: ['performance', 'evaluation', 'rating', 'eval'],
+      },
+      {
+        keywords: [/hat|assessment|recruitment|hiring|talent|evaluat|test/],
+        nameMatch: ['recruitment', 'assessment', 'hat', 'hiring'],
+      },
+      // Direct aliases users may type
+      { keywords: [/teamsphere/], nameMatch: ['teamshpere'] },
+      { keywords: [/eval.tool/], nameMatch: ['eval tool'] },
+    ];
+
+    for (const { keywords, nameMatch } of keywordMap) {
+      if (keywords.some((p) => p.test(q))) {
+        const matchedTool = tools.find((t) =>
+          nameMatch.some((n) => t.name.toLowerCase().includes(n))
+        );
+        if (matchedTool) return matchedTool.id;
+      }
     }
 
-    // 4. Rating Automation
-    if (q.includes('rating') || q.includes('ratting') || q.includes('performance') || q.includes('score')) {
-      const tool = TOOLS.find((t) => t.id === 'rating');
-      return {
-        text: `### ${tool.name}\n\n**Purpose**: ${tool.purpose}\n\n**Core Capabilities**:\n• **Score Normalization**: Removes reviewer scoring biases and levels evaluation variance\n• **Consensus Reports**: Generates automated consensus debrief decks for hiring panels\n• **Live Scorecards**: Instant digital scorecard generation with rubric adherence`,
-        actions: [
-          {
-            type: 'tool',
-            label: 'Launch Rating Automation Tool',
-            subtitle: 'Direct SSO Hand-off',
-            url: tool.url,
-          },
-          {
-            type: 'manual',
-            label: 'Open Rating Operations Manual',
-            subtitle: 'Official Google Docs Guide',
-            url: tool.manualUrl,
-          },
-        ],
-      };
-    }
-
-    // 5. Hiring Assessment
-    if (q.includes('assessment') || q.includes('hiring') || q.includes('evaluat') || q.includes('test')) {
-      const tool = TOOLS.find((t) => t.id === 'hat');
-      return {
-        text: `### ${tool.name}\n\n**Purpose**: ${tool.purpose}\n\n**Core Capabilities**:\n• **Standardized Rubrics**: Objective competency matrices across technical and behavioral skills\n• **Blind Evaluation**: Anonymous candidate grading to mitigate unconscious bias\n• **Automated Benchmarking**: Instant percentile rankings against talent benchmarks`,
-        actions: [
-          {
-            type: 'tool',
-            label: 'Launch Hiring Assessment Tool',
-            subtitle: 'Direct SSO Hand-off',
-            url: tool.url,
-          },
-        ],
-      };
-    }
-
-    // 6. Quality AI
-    if (false && (q.includes('quality') || q.includes('ai') || q.includes('transcript') || q.includes('intelligence'))) {
-      const tool = TOOLS.find((t) => t.id === 'quality-ai');
-      return {
-        text: `### ${tool.name}\n\n**Purpose**: ${tool.purpose}\n\n**Core Capabilities**:\n• **Semantic Analysis**: Deep evaluation of candidate interview transcripts and dialogue dynamics\n• **QA Auditing**: Real-time auditing for interview compliance and standardized question delivery\n• **Predictive Insights**: Generates automated executive summaries for hiring managers`,
-        actions: [
-          {
-            type: 'tool',
-            label: 'Launch Quality AI Portal',
-            subtitle: 'Direct SSO Hand-off',
-            url: tool.url,
-          },
-        ],
-      };
-    }
-
-    // 7. Search query matcher
-    const matches = TOOLS.filter(
-      (t) =>
-        t.name.toLowerCase().includes(q) ||
-        t.capabilities.some((c) => c.toLowerCase().includes(q)) ||
-        t.description.toLowerCase().includes(q) ||
-        t.category.toLowerCase().includes(q)
+    // Fallback: direct substring match on tool names/descriptions/capabilities
+    const matchedTool = tools.find((t) =>
+      t.name.toLowerCase().includes(q) ||
+      (t.description && t.description.toLowerCase().includes(q)) ||
+      (t.capabilities && t.capabilities.some((c) => c.toLowerCase().includes(q)))
     );
+    return matchedTool?.id;
+  };
 
-    if (matches.length > 0) {
-      return {
-        text: `### Search Results for "${query}"\nFound **${matches.length} matching internal application(s)**:`,
-        actions: matches.map((m) => ({
-          type: 'tool',
-          label: `Launch ${m.name}`,
-          subtitle: m.purpose,
-          url: m.url,
-        })),
-      };
+  const generateBotResponse = async (query) => {
+    const q = query.toLowerCase().trim();
+    const faqType = mapQueryToFaqType(query);
+    const toolId = detectToolId(query);
+
+    // If a tool was matched, resolve the FAQ type (default to tool_overview which
+    // returns all URLs including video, link, and user guide) and call API
+    let resolvedFaqType = faqType;
+    if (!resolvedFaqType && toolId && toolsLoaded) {
+      resolvedFaqType = /video|demo|walkthrough/.test(q) ? 'video_demo' : 'tool_overview';
     }
 
-    // Default Fallback
+    // If we have a tool and a FAQ type, call the API
+    if (resolvedFaqType && toolId && toolsLoaded) {
+      try {
+        setIsTyping(true);
+        const data = await queryChatbot(toolId, resolvedFaqType);
+        setIsTyping(false);
+        
+        // Format response based on FAQ type
+        switch (resolvedFaqType) {
+          case 'video_demo':
+            return {
+              text: data.video_url 
+                ? `### ${data.tool_name} - Video Demo\n\n**Video URL:** ${data.video_url}`
+                : `### ${data.tool_name}\n\nNo video demo is available for this tool.`,
+              actions: data.video_url ? [{
+                type: 'tool',
+                label: 'Watch Video Demo',
+                subtitle: 'Opens in new tab',
+                url: data.video_url,
+              }] : [],
+            };
+            
+          case 'user_guide':
+            return {
+              text: data.user_guide_url
+                ? `### ${data.tool_name} - User Guide\n\n**Guide URL:** ${data.user_guide_url}`
+                : `### ${data.tool_name}\n\nNo user guide is available for this tool.`,
+              actions: data.user_guide_url ? [{
+                type: 'manual',
+                label: 'Open User Guide',
+                subtitle: 'Official Documentation',
+                url: data.user_guide_url,
+              }] : [],
+            };
+            
+          case 'tool_overview':
+            const parts = [`### ${data.name}\n`];
+            if (data.description) parts.push(`**Description:** ${data.description}\n`);
+            if (data.link) parts.push(`**Tool URL:** ${data.link}\n`);
+            if (data.video_url) parts.push(`**Video Demo:** ${data.video_url}\n`);
+            if (data.user_guide_url) parts.push(`**User Guide:** ${data.user_guide_url}\n`);
+            parts.push(`**Status:** ${data.is_product_live ? 'Live' : data.is_upcoming ? 'Coming Soon' : 'Inactive'}`);
+            
+            const actions = [];
+            if (data.link) {
+              actions.push({
+                type: 'tool',
+                label: `Launch ${data.name}`,
+                subtitle: 'Direct SSO Hand-off',
+                url: data.link,
+              });
+            }
+            if (data.video_url) {
+              actions.push({
+                type: 'tool',
+                label: 'Watch Video Demo',
+                subtitle: 'Video Walkthrough',
+                url: data.video_url,
+              });
+            }
+            if (data.user_guide_url) {
+              actions.push({
+                type: 'manual',
+                label: 'Open User Guide',
+                subtitle: 'Official Documentation',
+                url: data.user_guide_url,
+              });
+            }
+            
+            return {
+              text: parts.join('\n'),
+              actions,
+            };
+            
+          case 'poc_contact':
+            if (data.poc) {
+              return {
+                text: `### ${data.tool_name} - Point of Contact\n\n**POC:** ${data.poc.name}\n**Email:** ${data.poc.hs_email_id}`,
+                actions: [{
+                  type: 'tool',
+                  label: `Contact ${data.poc.name}`,
+                  subtitle: data.poc.hs_email_id,
+                  url: `mailto:${data.poc.hs_email_id}`,
+                }],
+              };
+            } else {
+              return {
+                text: `### ${data.tool_name}\n\nNo point of contact is assigned for this tool.`,
+                actions: [],
+              };
+            }
+            
+          default:
+            break;
+        }
+      } catch (error) {
+        setIsTyping(false);
+        console.error('Chatbot query failed:', error);
+        return {
+          text: `### Error\n\nUnable to fetch information. Please try again later.`,
+          actions: [],
+        };
+      }
+    }
+    
+    // Fallback: Show available FAQs and tools as quick replies
+    const quickReplies = [
+      ...faqs.map((f) => f.label),
+      ...tools.slice(0, 3).map((t) => ({
+        id: `tool-${t.id}`,
+        label: `${t.name} Overview`,
+        toolId: t.id,
+        onClick: () => handleToolSelect(t.id, t.name),
+      })),
+    ].slice(0, 6);
+    
     return {
-      text: `### How can I assist you?\n\nI am configured with full knowledge of Highspring's internal applications and operations manuals. Try choosing an option below:`,
-      quickReplies: [
-        "What does this app do?",
-        "User manuals & guides",
-        "Interview Scheduling Guide",
-        "Rating Tool Guide",
-      ],
+      text: `### How can I assist you?\n\nI can help you with information about our internal tools. Try asking about:\n\n${faqs.map((f) => `• **${f.label}** - ${f.description}`).join('\n')}\n\nOr ask about a specific tool: ${tools.map((t) => t.name).join(', ')}.`,
+      quickReplies,
     };
   };
 
@@ -266,8 +458,8 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
     setInputValue('');
     setIsTyping(true);
 
-    setTimeout(() => {
-      const botResponse = generateBotResponse(text);
+    // Process response asynchronously
+    generateBotResponse(text).then((botResponse) => {
       const botMsg = {
         id: (Date.now() + 1).toString(),
         sender: 'bot',
@@ -275,7 +467,7 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
       };
       setMessages((prev) => [...prev, botMsg]);
       setIsTyping(false);
-    }, 420);
+    });
   };
 
   const handleKeyDown = (e) => {
@@ -286,6 +478,7 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
   };
 
   const resetChat = () => {
+    toolMenuSentRef.current = false;
     setMessages([
       {
         id: 'welcome',
@@ -302,20 +495,12 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
       {!isOpen && (
         <button
           type="button"
-          className="bot-launcher-executive"
-          onClick={onOpen}
-          aria-label="Open AI Agent"
-          title="Open AI Agent"
+          className="bot-launcher"
+          onClick={() => setIsOpen(true)}
+          aria-label="Open chatbot"
+          title="Open chatbot"
         >
-          <div className="launcher-specular-ring" aria-hidden="true" />
-          <div className="launcher-avatar-core">
-            <Sparkles size={18} className="launcher-sparkle" />
-            <span className="launcher-live-beacon" />
-          </div>
-          <span className="launcher-label-group" aria-hidden="true">
-            <span className="launcher-main-text">AI Agent</span>
-            <span className="launcher-sub-text">Ask for help</span>
-          </span>
+          <Bot size={20} />
         </button>
       )}
 
@@ -361,7 +546,7 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
               <button
                 type="button"
                 className="copilot-icon-btn"
-                onClick={onClose}
+                onClick={() => setIsOpen(false)}
                 title="Close assistant (Esc)"
                 aria-label="Close assistant"
               >
@@ -369,6 +554,8 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
               </button>
             </div>
           </div>
+
+          {/* Tool chatbot options are sent as messages once tools load */}
 
           {/* Messages Stream */}
           <div className="copilot-stream">
@@ -522,17 +709,22 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
                   {/* Suggestion Chips */}
                   {msg.quickReplies && (
                     <div className="copilot-chips-cluster">
-                      {msg.quickReplies.map((chip, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          className="copilot-chip"
-                          onClick={() => handleSend(chip)}
-                        >
-                          <span>{chip}</span>
-                          <ArrowRight size={11} className="chip-arrow" />
-                        </button>
-                      ))}
+                      {msg.quickReplies.map((chip, idx) => {
+                        const isObject = chip && typeof chip === 'object';
+                        const label = isObject ? chip.label : chip;
+                        const onClick = isObject ? chip.onClick : () => handleSend(chip);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            className="copilot-chip"
+                            onClick={onClick}
+                          >
+                            <span>{label}</span>
+                            <ArrowRight size={11} className="chip-arrow" />
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -575,7 +767,7 @@ export function HubAssistant({ isOpen, onClose, onOpen }) {
                 type="button"
                 className="copilot-send-button"
                 onClick={() => handleSend()}
-                disabled={!inputValue.trim()}
+                disabled={!inputValue.trim() || isTyping}
                 title="Send message"
                 aria-label="Send message"
               >
