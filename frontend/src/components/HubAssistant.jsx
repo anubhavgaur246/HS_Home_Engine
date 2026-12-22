@@ -113,7 +113,7 @@ export function HubAssistant({ user }) {
 
   const isDemoUser = user?.rawRole === 'DEMO_USER';
 
-  const pickUrl = (realUrl, demoUrl) => (isDemoUser ? (demoUrl || realUrl) : realUrl);
+  const pickUrl = (realUrl, demoUrl) => (isDemoUser ? demoUrl : realUrl);
 
   // Build clickable action links from a query response
   const buildToolActions = (data, faqType) => {
@@ -140,6 +140,7 @@ export function HubAssistant({ user }) {
     const parts = [`### ${name} — Demo / overview`];
     const link = pickUrl(data.link, data.demo_link);
     if (link) parts.push(`**Tool / demo link:** ${link}`);
+    else if (isDemoUser) parts.push('**Demo link:** Not configured for this tool.');
     if (data.video_url) parts.push(`**Video demo:** ${data.video_url}`);
     if (data.user_guide_url) parts.push(`**User guide:** ${data.user_guide_url}`);
     return parts.join('\n\n');
@@ -217,10 +218,12 @@ export function HubAssistant({ user }) {
   const mapQueryToFaqType = (query) => {
     const q = query.toLowerCase().trim();
     
-    // Video demo
-    if (q.includes('video') || q.includes('demo') || q.includes('walkthrough')) {
+    // Video walkthroughs are distinct from the role-specific tool demo link.
+    if (q.includes('video') || q.includes('walkthrough')) {
       return 'video_demo';
     }
+
+    if (q.includes('demo')) return 'tool_overview';
     
     // User guide / manual
     if (
@@ -325,7 +328,7 @@ export function HubAssistant({ user }) {
     // returns all URLs including video, link, and user guide) and call API
     let resolvedFaqType = faqType;
     if (!resolvedFaqType && toolId && toolsLoaded) {
-      resolvedFaqType = /video|demo|walkthrough/.test(q) ? 'video_demo' : 'tool_overview';
+      resolvedFaqType = /video|walkthrough/.test(q) ? 'video_demo' : 'tool_overview';
     }
 
     // If we have a tool and a FAQ type, call the API
@@ -366,18 +369,20 @@ export function HubAssistant({ user }) {
           case 'tool_overview':
             const parts = [`### ${data.name}\n`];
             if (data.description) parts.push(`**Description:** ${data.description}\n`);
-            if (data.link) parts.push(`**Tool URL:** ${data.link}\n`);
+            const toolLink = pickUrl(data.link, data.demo_link);
+            if (toolLink) parts.push(`**${isDemoUser ? 'Demo' : 'Tool'} URL:** ${toolLink}\n`);
+            else if (isDemoUser) parts.push('**Demo link:** Not configured for this tool.\n');
             if (data.video_url) parts.push(`**Video Demo:** ${data.video_url}\n`);
             if (data.user_guide_url) parts.push(`**User Guide:** ${data.user_guide_url}\n`);
             parts.push(`**Status:** ${data.is_product_live ? 'Live' : data.is_upcoming ? 'Coming Soon' : 'Inactive'}`);
             
             const actions = [];
-            if (data.link) {
+            if (toolLink) {
               actions.push({
                 type: 'tool',
-                label: `Launch ${data.name}`,
-                subtitle: 'Direct SSO Hand-off',
-                url: data.link,
+                label: isDemoUser ? `Open ${data.name} demo` : `Launch ${data.name}`,
+                subtitle: isDemoUser ? 'Demo link' : 'Direct SSO Hand-off',
+                url: toolLink,
               });
             }
             if (data.video_url) {

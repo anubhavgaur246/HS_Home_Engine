@@ -3,6 +3,8 @@ import { ArrowUpRight, CheckCircle2, ShieldCheck, BookOpen, Video } from 'lucide
 import { ToolIconBadge } from './ToolIconBadge';
 
 export function ToolCard({ tool, user, onRequireLogin }) {
+  const launchUrl = user?.rawRole === 'DEMO_USER' ? tool.demoLink : tool.url;
+
   const requireLogin = (event) => {
     if (!user) {
       event?.preventDefault?.();
@@ -14,7 +16,8 @@ export function ToolCard({ tool, user, onRequireLogin }) {
 
   const openSolution = () => {
     if (requireLogin()) return;
-    window.open(tool.url, tool.openInNewTab ? '_blank' : '_self', tool.openInNewTab ? 'noopener,noreferrer' : undefined);
+    if (!launchUrl) return;
+    window.open(launchUrl, tool.openInNewTab ? '_blank' : '_self', tool.openInNewTab ? 'noopener,noreferrer' : undefined);
   };
 
   const handleCardKeyDown = (event) => {
@@ -122,7 +125,7 @@ export function ToolCard({ tool, user, onRequireLogin }) {
           </a>
         )}
         <a
-          href={tool.url}
+          href={launchUrl || undefined}
           target={tool.openInNewTab ? '_blank' : '_self'}
           rel={tool.openInNewTab ? 'noopener noreferrer' : undefined}
           className="action-launch-btn"
@@ -130,6 +133,7 @@ export function ToolCard({ tool, user, onRequireLogin }) {
           onClick={(event) => {
             event.stopPropagation();
             if (requireLogin(event)) return;
+            if (!launchUrl) event.preventDefault();
           }}
         >
           <ArrowUpRight size={14} aria-hidden="true" />

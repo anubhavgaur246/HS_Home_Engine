@@ -67,6 +67,11 @@ const isDirectRedirectTool = (tool) =>
       .replace(/[^a-z0-9]/g, '')
   );
 
+const launchUrlForUser = (tool, activeUser) =>
+  String(
+    activeUser?.rawRole === 'DEMO_USER' ? tool?.demoLink || '' : tool?.url || ''
+  ).trim();
+
 const ROLE_LABEL = {
   SUPER_ADMIN: 'Super admin',
   ADMIN: 'Admin',
@@ -419,11 +424,15 @@ export function App() {
       openLogin(id);
       return;
     }
-    if (!t.url) {
-      toast(`No app URL configured for ${t.name}`);
+    if (!launchUrlForUser(t, u)) {
+      toast(
+        u.rawRole === 'DEMO_USER'
+          ? `No demo link configured for ${t.name}`
+          : `No app URL configured for ${t.name}`
+      );
       return;
     }
-    launchWithSso(id);
+    launchWithSso(id, u);
   };
 
   const tryOpen = (id) => tryOpenFor(user, id);
@@ -438,6 +447,16 @@ export function App() {
     }
     if (isTokenExpired(activeUser.token)) {
       expireSession();
+      return;
+    }
+    if (activeUser.rawRole === 'DEMO_USER') {
+      const demoUrl = launchUrlForUser(t, activeUser);
+      if (!demoUrl) {
+        toast(`No demo link configured for ${t.name}`);
+        return;
+      }
+      toast(`Opening ${t.name} demo...`);
+      window.location.assign(demoUrl);
       return;
     }
     if (isDirectRedirectTool(t)) {
@@ -516,12 +535,16 @@ export function App() {
       } else if (t.inactive) {
         navigate('top');
         toast(`${t.name} is currently inactive`);
-      } else if (t.url) {
+      } else if (launchUrlForUser(t, u)) {
         toast(`Logged in. Opening ${t.name}...`);
         launchWithSso(p, u);
       } else {
         navigate('top');
-        toast(`Logged in as ${u.name}`);
+        toast(
+          u.rawRole === 'DEMO_USER'
+            ? `No demo link configured for ${t.name}`
+            : `Logged in as ${u.name}`
+        );
       }
       return;
     }
@@ -982,17 +1005,17 @@ export function App() {
           },
         });
       }
-      if (!t.soon && t.demo) {
+      if (!t.soon && t.videoUrl) {
         I.push({
-          g: 'Manuals and demos',
-          title: `${t.name} demo`,
-          sub: 'Try the tool demo',
+          g: 'Video URLs',
+          title: `${t.name} video`,
+          sub: 'Watch the tool video',
           ac: t.accent,
           ic: SW(PLAY),
-          k: 'demo try sandbox video',
+          k: 'video demo walkthrough',
           run: () => {
-            window.open(t.demo, '_blank', 'noopener');
-            toast(`Opening ${t.name} demo in a new tab`);
+            window.open(t.videoUrl, '_blank', 'noopener');
+            toast(`Opening ${t.name} video in a new tab`);
           },
         });
       }

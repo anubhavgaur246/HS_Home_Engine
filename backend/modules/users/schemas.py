@@ -115,12 +115,19 @@ class ExternalUserUpdatePayload(UserUpdatePayload):
 class ToolUpdatePayload(BaseModel):
     is_product_live: bool | None = None
     is_upcoming: bool | None = None
+    demo_link: str | None = Field(default=None, max_length=255)
+
+    @field_validator("demo_link")
+    @classmethod
+    def trim_demo_link(cls, value):
+        return value.strip() if value is not None else value
 
 
 class ToolCreatePayload(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     link: str | None = Field(default=None, max_length=255)
     video_url: str | None = Field(default=None, max_length=255)
+    demo_link: str | None = Field(default=None, max_length=255)
     user_guide_url: str | None = Field(default=None, max_length=255)
     poc_id: int | None = None
     description: str | None = None
@@ -128,7 +135,7 @@ class ToolCreatePayload(BaseModel):
     is_product_live: bool = False
     is_upcoming: bool = False
 
-    @field_validator("name", "link", "video_url", "user_guide_url", "description", "image_url")
+    @field_validator("name", "link", "video_url", "demo_link", "user_guide_url", "description", "image_url")
     @classmethod
     def trim_optional_text(cls, value):
         return value.strip() if value is not None else value

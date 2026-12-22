@@ -98,7 +98,8 @@ const configsFromTools = (tools = []) =>
       {
         enabled: !!tool.enabled,
         manual: tool.manual || '',
-        demo: tool.demo || '',
+        videoUrl: tool.videoUrl || '',
+        demoLink: tool.demoLink || '',
         apiId: tool.apiId,
       },
     ])
@@ -142,6 +143,7 @@ function SelectField({ label, value, onChange, options, required, invalid, label
 const EMPTY_TOOL_EDIT = {
   name: '',
   link: '',
+  demo_link: '',
   description: '',
   user_guide_url: '',
   video_url: '',
@@ -162,9 +164,10 @@ function ToolEditModal({ open, tool, onClose, onSave }) {
     setForm({
       name: raw.name || tool.name || '',
       link: raw.link || tool.url || '',
+      demo_link: raw.demo_link || tool.demoLink || '',
       description: raw.description || tool.desc || '',
       user_guide_url: raw.user_guide_url || tool.manual || '',
-      video_url: raw.video_url || tool.demo || '',
+      video_url: raw.video_url || tool.videoUrl || '',
       image_url: raw.image_url || tool.imageUrl || '',
       poc_id: raw.poc_id ?? '',
       is_product_live: raw.is_product_live ?? !!tool.enabled,
@@ -197,6 +200,7 @@ function ToolEditModal({ open, tool, onClose, onSave }) {
     const payload = {
       name,
       link: form.link.trim() || null,
+      demo_link: form.demo_link.trim() || null,
       description: form.description.trim() || null,
       user_guide_url: form.user_guide_url.trim() || null,
       video_url: form.video_url.trim() || null,
@@ -238,8 +242,9 @@ function ToolEditModal({ open, tool, onClose, onSave }) {
           <Field label="Tool name *" value={form.name} onChange={set('name')} required />
           <Field label="POC ID" type="number" value={form.poc_id} onChange={set('poc_id')} />
           <Field label="App URL" value={form.link} onChange={set('link')} />
+          <Field label="Demo link" value={form.demo_link} onChange={set('demo_link')} />
           <Field label="User guide URL" value={form.user_guide_url} onChange={set('user_guide_url')} />
-          <Field label="Demo URL" value={form.video_url} onChange={set('video_url')} />
+          <Field label="Video URL" value={form.video_url} onChange={set('video_url')} />
           <div className="ff no-ic full">
             <textarea
               placeholder=" "
@@ -281,6 +286,7 @@ function ToolEditModal({ open, tool, onClose, onSave }) {
 const EMPTY_TOOL = {
   name: '',
   link: '',
+  demo_link: '',
   video_url: '',
   user_guide_url: '',
   poc_id: '',
@@ -354,6 +360,7 @@ function AddToolModal({ open, onClose, user, onAdded, toast }) {
       const payload = {
         name,
         link: form.link.trim() || null,
+        demo_link: form.demo_link.trim() || null,
         video_url: form.video_url.trim() || null,
         user_guide_url: form.user_guide_url.trim() || null,
         poc_id: poc ? Number(poc) : null,
@@ -416,8 +423,9 @@ function AddToolModal({ open, onClose, user, onAdded, toast }) {
               <Field label="Tool name *" value={form.name} onChange={set('name')} required invalid={invalid.name} />
               <Field label="POC ID" type="number" value={form.poc_id} onChange={set('poc_id')} />
               <Field label="App URL" value={form.link} onChange={set('link')} />
+              <Field label="Demo link" value={form.demo_link} onChange={set('demo_link')} />
               <Field label="User guide URL" value={form.user_guide_url} onChange={set('user_guide_url')} />
-              <Field label="Demo URL" value={form.video_url} onChange={set('video_url')} />
+              <Field label="Video URL" value={form.video_url} onChange={set('video_url')} />
               <div className="ff no-ic full">
                 <textarea
                   placeholder=" "
@@ -917,7 +925,8 @@ export function ToolInfoPage({ user, toolId, onNavigate, toast }) {
   const links = [
     { label: 'App URL', href: tool.url, icon: ICON_EXTERNAL },
     { label: 'User guide', href: config.manual, icon: ICON_GUIDE },
-    { label: 'Demo', href: config.demo, icon: ICON_DEMO },
+    { label: 'Demo link', href: config.demoLink, icon: ICON_DEMO },
+    { label: 'Video URL', href: config.videoUrl, icon: ICON_DEMO },
   ].filter((link) => link.href && link.href !== '#');
 
   return (
@@ -1357,7 +1366,8 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
             name: payload.name,
             url: payload.link || '',
             manual: payload.user_guide_url || '',
-            demo: payload.video_url || '',
+            videoUrl: payload.video_url || '',
+            demoLink: payload.demo_link || '',
             desc: payload.description || '',
             enabled,
             soon: upcoming,
@@ -1372,7 +1382,8 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
             ...current.configs[tool.id],
             enabled: !!payload.is_product_live,
             manual: payload.user_guide_url || '',
-            demo: payload.video_url || '',
+            videoUrl: payload.video_url || '',
+            demoLink: payload.demo_link || '',
           },
         },
       }));
@@ -1743,7 +1754,8 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                 <th>Tool</th>
                 <th>Enabled</th>
                 <th>User guide URL</th>
-                <th>Demo URL</th>
+                <th>Video URL</th>
+                <th>Demo link</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -1775,9 +1787,20 @@ export function AdminView({ user, updatesCount = 0, onNavigate, toast }) {
                     <td>
                       <div className="url-row">
                         <input
-                          value={config.demo || ''}
+                          value={config.videoUrl || ''}
                           onChange={(event) =>
-                            setToolConfig(tool.id, { demo: event.target.value })
+                            setToolConfig(tool.id, { videoUrl: event.target.value })
+                          }
+                          placeholder="Paste URL"
+                        />
+                      </div>
+                    </td>
+                    <td>
+                      <div className="url-row">
+                        <input
+                          value={config.demoLink || ''}
+                          onChange={(event) =>
+                            setToolConfig(tool.id, { demoLink: event.target.value })
                           }
                           placeholder="Paste URL"
                         />

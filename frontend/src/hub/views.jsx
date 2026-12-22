@@ -5,6 +5,7 @@ import {
   CHECK,
   DOC,
   EXT,
+  GO,
   HOME,
   ICONS,
   LOCK,
@@ -238,7 +239,7 @@ export function ToolCard({
       </button>
       <button className="btn sm" disabled tabIndex={clone ? -1 : undefined}>
         <Raw html={PLAY} />
-        <span className="btn-txt">Tool demo</span>
+        <span className="btn-txt">Video URL</span>
       </button>
     </>
   ) : (
@@ -257,13 +258,13 @@ export function ToolCard({
       <a
         className="btn sm"
         tabIndex={clone ? -1 : undefined}
-        href={t.demo}
+        href={t.videoUrl}
         target="_blank"
         rel="noopener"
         onClick={() => onRes(`${t.name} demo`)}
       >
         <Raw html={PLAY} />
-        <span className="btn-txt">Tool demo</span>
+        <span className="btn-txt">Video URL</span>
       </a>
     </>
   );
@@ -509,6 +510,89 @@ function useCarousel() {
   return { vpRef, nav: (dir) => api.current.nav(dir) };
 }
 
+const QUICK_ACTIONS = [
+  {
+    id: 'leave',
+    label: 'Apply leave',
+    subtitle: '12 days balance left',
+    accent: '#0F9A6C',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>',
+    href: null,
+    enabled: false,
+  },
+  {
+    id: 'kra',
+    label: 'KRA',
+    subtitle: 'Add or update your goals',
+    accent: '#D86C0A',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle></svg>',
+    href: 'https://eval.hipulse.in/kras',
+    enabled: true,
+  },
+  {
+    id: 'slots',
+    label: 'Book interview slots',
+    subtitle: "Publish next week's availability",
+    accent: '#0A8FC4',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18M12 13v5M9.5 15.5h5"></path></svg>',
+    href: null,
+    enabled: false,
+  },
+  {
+    id: 'rate',
+    label: 'Fill rating',
+    subtitle: 'Quarterly cycle is open',
+    accent: '#D86C0A',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.4l6-.9z"></path></svg>',
+    href: 'https://eval.hipulse.in/my-review',
+    enabled: true,
+  },
+  {
+    id: 'clock',
+    label: 'Clocked out',
+    subtitle: '9:44 AM – 9:44 AM',
+    accent: '#0F9A6C',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
+    href: null,
+    enabled: false,
+  },
+];
+
+function QuickActions() {
+  return (
+    <section className="hq" aria-labelledby="hqH">
+      <div className="hq-head">
+        <h2 id="hqH">Quick actions</h2>
+      </div>
+      <div className="hq-row">
+        {QUICK_ACTIONS.map((action) => (
+          <button
+            type="button"
+            key={action.id}
+            className="hq-tile"
+            data-hq={action.id}
+            style={{ '--accent': action.accent }}
+            disabled={!action.enabled}
+            onClick={() => {
+              if (action.enabled && action.href) {
+                window.location.assign(action.href);
+              }
+            }}
+            aria-label={action.label}
+          >
+            <span className="hq-ic"><Raw html={action.icon} /></span>
+            <span className="hq-t">
+              <b>{action.label}</b>
+              <small>{action.subtitle}</small>
+            </span>
+            <span className="hq-go"><Raw html={GO} /></span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function HomeView({
   user,
   updates,
@@ -728,6 +812,9 @@ export function HomeView({
           </div>
         </div>
       </section>
+      <div className="wrap">
+        <QuickActions />
+      </div>
       <section className="section" id="tools" style={{ paddingTop: 28 }}>
         <div className="wrap">
           <div className="sec-head">
