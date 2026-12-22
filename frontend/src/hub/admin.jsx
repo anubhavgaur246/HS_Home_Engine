@@ -494,7 +494,7 @@ const EMPTY_USER = {
   manager: '',
   lead: '',
 };
-const CREATABLE_ROLES = ['USER', 'ADMIN', 'MANAGER', 'LEAD', 'CO_LEAD', 'HR', 'TA'];
+const CREATABLE_ROLES = ['USER', 'ADMIN', 'MANAGER', 'LEAD', 'CO_LEAD', 'HR', 'TA', 'DEMO_USER'];
 const EDITABLE_USER_FIELDS = [
   'first_name',
   'last_name',

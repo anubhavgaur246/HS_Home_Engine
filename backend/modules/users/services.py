@@ -95,6 +95,7 @@ def serialize_tool(tool: Tools) -> dict:
         "link": tool.link,
         "video_url": tool.video_url,
         "user_guide_url": tool.user_guide_url,
+        "demo_link": tool.demo_link,
         "poc_id": tool.poc_id,
         "description": tool.description,
         "image_url": tool.image_url,

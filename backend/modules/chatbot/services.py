@@ -1,7 +1,8 @@
-from sqlalchemy import select
+from typing import Optional
+
 from sqlalchemy.orm import Session
 
-from modules.users.models import Tools, User
+from modules.users.models import Tools
 from modules.users.services import serialize_tool
 from .constants import FAQ_TYPES, VALID_FAQ_KEYS
 
@@ -12,6 +13,7 @@ def get_faq_list():
 
 def get_tools_list(db: Session):
     from modules.users.services import list_tools_service
+
     return list_tools_service(db)
 
 
@@ -20,6 +22,8 @@ def get_tool_by_id(db: Session, tool_id: int) -> Tools | None:
 
 
 def get_poc_user(db: Session, poc_id: int) -> dict | None:
+    from modules.users.models import User
+
     user = db.get(User, poc_id)
     if user is None or user.deleted_at is not None:
         return None
@@ -52,6 +56,7 @@ def handle_tool_overview(tool: Tools) -> dict:
         "tool_id": serialized["id"],
         "name": serialized["name"],
         "link": serialized["link"],
+        "demo_link": serialized["demo_link"],
         "description": serialized["description"],
         "video_url": serialized["video_url"],
         "user_guide_url": serialized["user_guide_url"],

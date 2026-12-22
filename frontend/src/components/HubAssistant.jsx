@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { fetchChatbotFaqs, fetchChatbotTools, queryChatbot } from '../api/chatbot';
 
-export function HubAssistant() {
+export function HubAssistant({ user }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
@@ -111,6 +111,10 @@ export function HubAssistant() {
 
   const uid = () => Math.random().toString(36).slice(2);
 
+  const isDemoUser = user?.rawRole === 'DEMO_USER';
+
+  const pickUrl = (realUrl, demoUrl) => (isDemoUser ? (demoUrl || realUrl) : realUrl);
+
   // Build clickable action links from a query response
   const buildToolActions = (data, faqType) => {
     const actions = [];
@@ -118,7 +122,8 @@ export function HubAssistant() {
       if (data.video_url)
         actions.push({ type: 'tool', label: 'Watch video demo', subtitle: 'Video link', url: data.video_url });
     } else if (faqType === 'tool_overview') {
-      if (data.link) actions.push({ type: 'tool', label: 'Open tool / demo link', subtitle: 'Direct link', url: data.link });
+      const link = pickUrl(data.link, data.demo_link);
+      if (link) actions.push({ type: 'tool', label: 'Open tool / demo link', subtitle: 'Direct link', url: link });
       if (data.video_url) actions.push({ type: 'tool', label: 'Watch video demo', subtitle: 'Video link', url: data.video_url });
       if (data.user_guide_url) actions.push({ type: 'manual', label: 'Open user guide', subtitle: 'Documentation', url: data.user_guide_url });
     }
@@ -133,7 +138,8 @@ export function HubAssistant() {
         : `### ${name}\n\nNo video demo is available for this tool.`;
     }
     const parts = [`### ${name} — Demo / overview`];
-    if (data.link) parts.push(`**Tool / demo link:** ${data.link}`);
+    const link = pickUrl(data.link, data.demo_link);
+    if (link) parts.push(`**Tool / demo link:** ${link}`);
     if (data.video_url) parts.push(`**Video demo:** ${data.video_url}`);
     if (data.user_guide_url) parts.push(`**User guide:** ${data.user_guide_url}`);
     return parts.join('\n\n');
@@ -492,7 +498,7 @@ export function HubAssistant() {
   return (
     <>
       {/* Executive Floating Launcher Button */}
-      {!isOpen && (
+      {!isOpen && user && (
         <button
           type="button"
           className="bot-launcher"
@@ -530,6 +536,9 @@ export function HubAssistant() {
                   <span className="copilot-badge">AI COPILOT</span>
                 </div>
                 <span className="copilot-meta">Enterprise Knowledge & Operations</span>
+                {user?.rawRole === 'DEMO_USER' && (
+                  <span className="copilot-demo-badge">Demo User</span>
+                )}
               </div>
             </div>
 

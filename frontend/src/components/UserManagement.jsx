@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, Trash
 import { EmployeeJsonImport } from './EmployeeJsonImport';
 import { apiFetch } from '../auth';
 
-const EDITABLE_ROLES = ['USER', 'ADMIN', 'LEAD', 'MANAGER', 'HR', 'TA', 'CO_LEAD'];
+const EDITABLE_ROLES = ['USER', 'ADMIN', 'LEAD', 'MANAGER', 'HR', 'TA', 'CO_LEAD', 'DEMO_USER'];
 
 async function requestJson(url, options = {}) {
   const response = await apiFetch(url, options);
@@ -83,7 +83,7 @@ export function UserManagement({ user, section, onSectionChange, onGoHome }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [editingUser, setEditingUser] = useState(null);
-  const [adminForm, setAdminForm] = useState({ first_name: '', last_name: '', hs_email_id: '', password: '' });
+  const [userForm, setUserForm] = useState({ first_name: '', last_name: '', hs_email_id: '', role: 'USER' });
   const [creating, setCreating] = useState(false);
 
   const loadUsers = async (searchTerm = appliedSearch, requestedPage = page) => {
@@ -128,22 +128,27 @@ export function UserManagement({ user, section, onSectionChange, onGoHome }) {
 
   const totalPages = Math.max(1, Math.ceil(totalUsers / pageSize));
 
-  const createAdmin = async (event) => {
+  const createUser = async (event) => {
     event.preventDefault();
     setCreating(true);
     setError('');
     setNotice('');
     try {
-      await requestJson('/api/users/admin', {
+      await requestJson('/api/users', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${user.token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(adminForm),
+        body: JSON.stringify({
+          email: userForm.hs_email_id,
+          role: userForm.role,
+          first_name: userForm.first_name,
+          last_name: userForm.last_name,
+        }),
       });
-      setAdminForm({ first_name: '', last_name: '', hs_email_id: '', password: '' });
-      setNotice('Admin account created. They will be asked to reset the initial password when they sign in.');
+      setUserForm({ first_name: '', last_name: '', hs_email_id: '', role: 'USER' });
+      setNotice('User account created. They will be asked to reset the initial password when they sign in.');
       onSectionChange('all');
     } catch (requestError) {
       setError(requestError.message);
@@ -250,15 +255,15 @@ export function UserManagement({ user, section, onSectionChange, onGoHome }) {
           </div>
         </div>
       ) : (
-        <form className="user-admin-form" onSubmit={createAdmin}>
-          <div className="user-table-heading"><h2><UserPlus size={20} />Add Admin</h2><span>Role: ADMIN</span></div>
+        <form className="user-admin-form" onSubmit={createUser}>
+          <div className="user-table-heading"><h2><UserPlus size={20} />Add User</h2><span>Select the role to assign</span></div>
           <div className="user-admin-form-grid">
-            <label>First name<input required maxLength={100} value={adminForm.first_name} onChange={(event) => setAdminForm({ ...adminForm, first_name: event.target.value })} /></label>
-            <label>Last name<input maxLength={100} value={adminForm.last_name} onChange={(event) => setAdminForm({ ...adminForm, last_name: event.target.value })} /></label>
-            <label className="user-admin-email">Highspring email<input type="email" required maxLength={255} value={adminForm.hs_email_id} onChange={(event) => setAdminForm({ ...adminForm, hs_email_id: event.target.value })} /></label>
-            <label className="user-admin-password">Initial password<input type="password" required maxLength={255} autoComplete="new-password" value={adminForm.password} onChange={(event) => setAdminForm({ ...adminForm, password: event.target.value })} /><small>The admin must reset it at first sign-in.</small></label>
+            <label>First name<input required maxLength={100} value={userForm.first_name} onChange={(event) => setUserForm({ ...userForm, first_name: event.target.value })} /></label>
+            <label>Last name<input maxLength={100} value={userForm.last_name} onChange={(event) => setUserForm({ ...userForm, last_name: event.target.value })} /></label>
+            <label className="user-admin-email">Highspring email<input type="email" required maxLength={255} value={userForm.hs_email_id} onChange={(event) => setUserForm({ ...userForm, hs_email_id: event.target.value })} /></label>
+            <label>Role<select value={userForm.role} onChange={(event) => setUserForm({ ...userForm, role: event.target.value })}>{EDITABLE_ROLES.map((role) => <option key={role} value={role}>{role.replaceAll('_', ' ')}</option>)}</select></label>
           </div>
-          <div className="user-form-actions"><button className="upload-submit-button" disabled={creating}><Plus size={17} />{creating ? 'Creating...' : 'Create admin'}</button></div>
+          <div className="user-form-actions"><button className="upload-submit-button" disabled={creating}><Plus size={17} />{creating ? 'Creating...' : 'Create user'}</button></div>
         </form>
       )}
 

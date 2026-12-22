@@ -1204,7 +1204,7 @@ export function App() {
         }}
       />
       <Toasts items={toasts} />
-      <HubAssistant />
+      <HubAssistant user={user} />
     </>
   );
 }

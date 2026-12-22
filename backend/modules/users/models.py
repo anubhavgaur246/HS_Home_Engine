@@ -112,6 +112,7 @@ class Tools(Base):
     image_url = Column(String(2048), nullable=True)
     is_product_live = Column(Boolean, nullable=True, default=False)
     is_upcoming = Column(Boolean, nullable=True, default=False)
+    demo_link = Column(String(255), nullable=True)
 
 
 __all__ = [
