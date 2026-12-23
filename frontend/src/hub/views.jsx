@@ -558,7 +558,7 @@ const QUICK_ACTIONS = [
   },
 ];
 
-function QuickActions({ onQuickAction }) {
+function QuickActions({ onQuickAction, disabled = false }) {
   return (
     <section className="hq" aria-labelledby="hqH">
       <div className="hq-head">
@@ -572,9 +572,9 @@ function QuickActions({ onQuickAction }) {
             className="hq-tile"
             data-hq={action.id}
             style={{ '--accent': action.accent }}
-            disabled={!action.enabled}
+            disabled={disabled || !action.enabled}
             onClick={() => {
-              if (action.enabled && action.href) {
+              if (!disabled && action.enabled && action.href) {
                 if (onQuickAction) onQuickAction(action);
                 else window.location.assign(action.href);
               }
@@ -815,7 +815,10 @@ export function HomeView({
         </div>
       </section>
       <div className="wrap">
-        <QuickActions onQuickAction={onQuickAction} />
+        <QuickActions
+          disabled={String(user?.rawRole || '').toUpperCase() === 'DEMO_USER'}
+          onQuickAction={onQuickAction}
+        />
       </div>
       <section className="section" id="tools" style={{ paddingTop: 28 }}>
         <div className="wrap">

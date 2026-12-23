@@ -1,4 +1,5 @@
 import math
+import logging
 from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException
@@ -8,10 +9,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.security import hash_password
-from modules.users.models import Tools, User
+from modules.users.models import DemoQueries, Tools, User
 from shared.enums import RoleType
+from shared.utils import EmailUtils
 from .schemas import (
     AdminCreatePayload,
+    DemoRequestPayload,
     ExternalUserUpdatePayload,
     HomeUserCreatePayload,
     ToolCreatePayload,
@@ -23,6 +26,61 @@ from .storage import delete_tool_image
 security = HTTPBearer()
 USER_PAGE_SIZE = 20
 TEMPORARY_PASSWORD = "temporary_password"
+logger = logging.getLogger(__name__)
+
+
+def send_demo_request_notification(payload: dict) -> None:
+    try:
+        tools = ", ".join(payload.get("tools") or []) or "Not specified"
+        team = payload.get("team") or "Not specified"
+        notes = payload.get("notes") or "None"
+        body = (
+            "A new tool demo has been requested.\n\n"
+            f"Requestor: {payload.get('requestor_name')}\n"
+            f"Email: {payload.get('email_id')}\n"
+            f"Team/Business Unit: {team}\n"
+            f"Tools: {tools}\n"
+            f"Notes: {notes}\n"
+        )
+        EmailUtils.send_email(
+            to_email="anubhav.gaur2@highspring.in",
+            subject=f"Demo request from {payload.get('requestor_name')}",
+            body=body,
+            cc=["aryan.verma@highspring.in"],
+        )
+    except Exception:
+        logger.exception("Could not send demo request notification")
+
+
+def create_demo_request(db: Session, payload: DemoRequestPayload) -> dict:
+    tool_names = [name.strip() for name in payload.tools if name.strip()]
+    detail_parts = []
+    if payload.team:
+        detail_parts.append(f"Team/Business Unit: {payload.team}")
+    if tool_names:
+        detail_parts.append(f"Tools: {', '.join(tool_names)}")
+    if payload.notes:
+        detail_parts.append(f"Notes: {payload.notes}")
+
+    request = DemoQueries(
+        requestor_name=payload.requestor_name,
+        email_id=payload.email_id,
+        notes="\n".join(detail_parts),
+        demo_request_date=None,
+    )
+    db.add(request)
+    db.commit()
+    db.refresh(request)
+
+    return {
+        "id": request.id,
+        "requestor_name": request.requestor_name,
+        "email_id": request.email_id,
+        "team": payload.team,
+        "tools": tool_names,
+        "notes": payload.notes,
+        "demo_request_date": None,
+    }
 
 
 def require_authenticated_user(

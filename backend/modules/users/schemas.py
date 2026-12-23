@@ -139,3 +139,21 @@ class ToolCreatePayload(BaseModel):
     @classmethod
     def trim_optional_text(cls, value):
         return value.strip() if value is not None else value
+
+
+class DemoRequestPayload(BaseModel):
+    requestor_name: str = Field(min_length=1, max_length=255)
+    email_id: str = Field(min_length=3, max_length=255)
+    team: str | None = Field(default=None, max_length=255)
+    tools: list[str] = Field(default_factory=list, max_length=100)
+    notes: str | None = Field(default=None, max_length=5000)
+
+    @field_validator("requestor_name", "team", "notes")
+    @classmethod
+    def trim_demo_optional_text(cls, value):
+        return value.strip() or None if value is not None else None
+
+    @field_validator("email_id")
+    @classmethod
+    def normalize_demo_email(cls, value):
+        return value.strip().lower()

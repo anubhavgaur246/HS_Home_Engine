@@ -228,6 +228,11 @@ const loadUser = () => {
   return null;
 };
 
+const isLoginPath = () => {
+  const path = String(window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  return path === '/login';
+};
+
 export function App() {
   const [theme, setTheme] = useState(() => {
     try {
@@ -282,13 +287,24 @@ export function App() {
   });
   const [route, setRoute] = useState(() => decodeURIComponent(window.location.hash.slice(1)));
   const [query, setQuery] = useState('');
-  const [modal, setModal] = useState(() => (authLink ? 'login' : null));
+  const [modal, setModal] = useState(() => (authLink || isLoginPath() ? 'login' : null));
   const [pendingTool, setPendingTool] = useState(null);
   const [naTool, setNaTool] = useState(null);
   const [toolTab, setToolTab] = useState('ready');
   const [filters, setFilters] = useState({ tool: 'all', from: '', to: '' });
   const [toasts, setToasts] = useState([]);
   const [announcementError, setAnnouncementError] = useState('');
+
+  useEffect(() => {
+    const syncLoginRoute = () => {
+      const nextPathname = window.location.pathname;
+      setPathname(nextPathname);
+      setModal(isLoginPath() ? 'login' : null);
+    };
+
+    window.addEventListener('popstate', syncLoginRoute);
+    return () => window.removeEventListener('popstate', syncLoginRoute);
+  }, []);
 
   useEffect(() => {
     if (authLink) window.history.replaceState({}, '', `${pathname}${window.location.hash}`);
@@ -383,11 +399,19 @@ export function App() {
     setModal(null);
     setEditingPost(null);
     setAuthLink(null);
+    if (isLoginPath()) {
+      window.history.replaceState({}, '', `/${window.location.hash}`);
+      setPathname('/');
+    }
   };
 
   const openLogin = (toolId) => {
     setPendingTool(toolId || null);
     setModal('login');
+    if (!isLoginPath()) {
+      window.history.pushState({}, '', `/login${window.location.hash}`);
+      setPathname('/login');
+    }
   };
 
   const updates = useMemo(() => allUpdates(posts), [posts]);

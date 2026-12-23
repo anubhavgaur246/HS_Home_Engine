@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from core.database import get_db
@@ -8,6 +8,7 @@ from shared.constants import ResponseMessageConstants
 from shared.utils import generic_json_response
 from .schemas import (
     AdminCreatePayload,
+    DemoRequestPayload,
     ExternalUserUpdatePayload,
     HomeUserCreatePayload,
     ToolCreatePayload,
@@ -17,6 +18,7 @@ from .schemas import (
 from .storage import download_tool_image, upload_tool_image
 from .services import (
     create_admin_service,
+    create_demo_request,
     create_home_user_service,
     create_tool_service,
     delete_tool_service,
@@ -27,6 +29,7 @@ from .services import (
     list_users_service,
     replace_tool_service,
     require_super_admin,
+    send_demo_request_notification,
     update_tool_service,
     update_user_by_email_service,
     update_user_service,
@@ -449,4 +452,21 @@ def get_tool_media(filename: str):
         content=content,
         media_type=content_type,
         headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/demo-requests")
+def create_demo_request_route(
+    payload: DemoRequestPayload,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    data = create_demo_request(db, payload)
+    background_tasks.add_task(send_demo_request_notification, data)
+    return generic_json_response(
+        success=True,
+        status_code=201,
+        message="Demo request submitted",
+        data=data,
+        error=None,
     )
