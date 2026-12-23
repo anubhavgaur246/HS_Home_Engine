@@ -438,8 +438,12 @@ export function App() {
   const tryOpen = (id) => tryOpenFor(user, id);
   const toggleNotify = (id) => toggleNotifyFor(user, id);
 
-  const launchWithSso = async (id, activeUser = user) => {
-    const t = T[id];
+  const launchWithSso = async (
+    id,
+    activeUser = user,
+    toolOverride = null
+  ) => {
+    const t = toolOverride || T[id];
     if (!t || id === 'hub') return;
     if (!activeUser?.token) {
       openLogin(id);
@@ -524,6 +528,15 @@ export function App() {
     } catch (error) {
       toast(error.message || `Unable to authenticate ${t.name}`);
     }
+  };
+
+  const handleQuickAction = (action) => {
+    const target = String(action?.href || '').trim();
+    if (!target) {
+      toast('This quick action is not configured.');
+      return;
+    }
+    window.location.assign(target);
   };
 
   const finishLogin = (u, p) => {
@@ -1181,6 +1194,7 @@ export function App() {
               onNotify={toggleNotify}
               onRes={(label) => toast(`Opening ${label} in a new tab`)}
               onLaunch={launchWithSso}
+              onQuickAction={handleQuickAction}
               onPost={openPost}
               toolTab={toolTab}
               setToolTab={setToolTab}

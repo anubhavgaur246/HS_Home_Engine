@@ -558,7 +558,7 @@ const QUICK_ACTIONS = [
   },
 ];
 
-function QuickActions() {
+function QuickActions({ onQuickAction }) {
   return (
     <section className="hq" aria-labelledby="hqH">
       <div className="hq-head">
@@ -575,7 +575,8 @@ function QuickActions() {
             disabled={!action.enabled}
             onClick={() => {
               if (action.enabled && action.href) {
-                window.location.assign(action.href);
+                if (onQuickAction) onQuickAction(action);
+                else window.location.assign(action.href);
               }
             }}
             aria-label={action.label}
@@ -603,6 +604,7 @@ export function HomeView({
   onNotify,
   onRes,
   onLaunch,
+  onQuickAction,
   onPost,
   toolTab,
   setToolTab,
@@ -813,7 +815,7 @@ export function HomeView({
         </div>
       </section>
       <div className="wrap">
-        <QuickActions />
+        <QuickActions onQuickAction={onQuickAction} />
       </div>
       <section className="section" id="tools" style={{ paddingTop: 28 }}>
         <div className="wrap">
