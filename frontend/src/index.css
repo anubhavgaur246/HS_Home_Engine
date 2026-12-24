@@ -194,6 +194,9 @@ a{color:var(--brand)}
 .car-nav.prev{left:4px}
 .car-nav.next{right:4px}
 @media (max-width:560px){.car-nav{display:none}}
+.car-wrap.static .car-viewport{overflow:hidden;cursor:default;mask-image:none;-webkit-mask-image:none}
+.car-wrap.static .car-track{width:max-content;margin:0;padding:0 40px}
+.car-wrap.static .tool-card-clone,.car-wrap.static .car-nav{display:none}
 .car-viewport::-webkit-scrollbar{display:none}
 .car-viewport.dragging{cursor:grabbing}
 .car-viewport.dragging .tool-card{pointer-events:none}
