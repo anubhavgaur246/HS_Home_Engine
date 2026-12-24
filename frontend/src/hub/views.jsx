@@ -787,6 +787,9 @@ export function HomeView({
               </span>
             </h1>
             <p className="w-sub">Here’s everything you can open today.</p>
+            {String(user?.rawRole || '').toUpperCase() === 'DEMO_USER' && (
+              <p className="demo-warning-text"><b>You are currently a demo user, so you can only view demo application links.</b></p>
+            )}
             <div className="w-meta">
               <span className="w-pill">{user.role}</span>
               <span className="w-pill">

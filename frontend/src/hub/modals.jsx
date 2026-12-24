@@ -380,12 +380,12 @@ export function LoginModal({
               );
             })}
           </div>
-        </div>
-        <div className="la-copy">
-          <h3>Employee login for Highspring tools.</h3>
-          <p>Please login through your Highspring email ID. We’ll send a secure link there.</p>
-        </div>
-      </div>
+         </div>
+         <div className="la-copy">
+           <h3>Employee login for Highspring tools.</h3>
+           <p>Please login through your Highspring email ID. We’ll send a secure link there.</p>
+         </div>
+       </div>
       <div className="login-form-side">
         <div className={`pending${pending ? ' show' : ''}`} style={{ '--pc': pending?.accent }}>
           {pending && (
@@ -860,17 +860,32 @@ export function DemoModal({ open, onClose, onBooked }) {
     if (!name.trim()) err.name = true;
     if (!emailOk(email.trim())) err.email = true;
     if (!selected.size) err.tools = true;
-    if (!(cal.sel && cal.time)) err.sched = true;
     setErrors(err);
     if (Object.keys(err).length) return;
     setBusy(true);
-    await sleep(900);
-    setBusy(false);
-    const names = [...selected].map((i) => T[i].name).join(', ');
-    const text = `Thanks, ${first(name.trim())}. Your ${names} demo is set for ${schedText}. A calendar invite is on its way to ${email.trim()}.`;
-    setSuccess(text);
-    confetti();
-    onBooked?.();
+    try {
+      const names = [...selected].map((i) => T[i].name);
+      const response = await apiFetch('/api/demo-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestor_name: name.trim(),
+          email_id: email.trim(),
+          team: team.trim() || null,
+          tools: names,
+          notes: notes.trim() || null,
+        }),
+      });
+      if (!response.ok) throw new Error('request failed');
+      const text = `Thanks, ${first(name.trim())}. Your demo request has been received. A product specialist will reach out to ${email.trim()}.`;
+      setSuccess(text);
+      confetti();
+      onBooked?.();
+    } catch (e) {
+      setErrors((prev) => ({ ...prev, submit: true }));
+    } finally {
+      setBusy(false);
+    }
     setName('');
     setEmail('');
     setTeam('');
@@ -884,7 +899,7 @@ export function DemoModal({ open, onClose, onBooked }) {
       {!success ? (
         <div>
           <h2 id="demoTitle">Book a tool demo</h2>
-          <p className="lead">Pick the tools and a time. A product specialist will walk your team through them.</p>
+          <p className="lead">Pick the tools you’re interested in. A product specialist will walk your team through them.</p>
           <form onSubmit={submit} noValidate>
             <div className="demo-grid">
               <div className="form">
@@ -941,54 +956,9 @@ export function DemoModal({ open, onClose, onBooked }) {
                   <label>Anything we should know? (optional)</label>
                 </div>
               </div>
-              <div className={`sched${errors.sched ? ' invalid' : ''}`}>
-                <span className="lbl" style={{ marginBottom: 0 }}>
-                  Pick a date
-                </span>
-                <Calendar cal={cal} setCal={setCal} />
-                <span className="lbl" style={{ marginBottom: 0 }}>
-                  Pick a time (IST)
-                </span>
-                <div className="slots">
-                  {!cal.sel ? (
-                    <span style={{ gridColumn: '1/-1', color: 'var(--muted)', fontSize: 14, fontWeight: 600 }}>
-                      Pick a date to see open times.
-                    </span>
-                  ) : (
-                    SLOTS.map((s, i) => {
-                      const [h, m] = s.split(':').map(Number);
-                      const past = isToday && h * 60 + m <= now2.getHours() * 60 + now2.getMinutes() + 30;
-                      return (
-                        <button
-                          type="button"
-                          key={s}
-                          className="slot"
-                          aria-pressed={cal.time === s}
-                          disabled={past}
-                          style={{ animationDelay: `${i * 25}ms` }}
-                          onClick={() => {
-                            setCal({ ...cal, time: s });
-                            setErrors((e) => ({ ...e, sched: false }));
-                          }}
-                        >
-                          {t12(s)}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-                <div className="sched-sum">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 2" />
-                  </svg>
-                  <span>{schedText}</span>
-                </div>
-                <p className="err">Pick a date and a time.</p>
-              </div>
             </div>
             <div className="form-foot" style={{ marginTop: 18 }}>
-              <small>We send a calendar invite to your work email.</small>
+              <small>We’ll reach out to schedule your demo.</small>
               <button className={`btn primary${busy ? ' loading' : ''}`} style={{ minHeight: 52, padding: '0 26px' }} type="submit" disabled={busy}>
                 <span className="spinner"></span>
                 <span className="btn-label">Request demo</span>

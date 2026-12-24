@@ -208,7 +208,7 @@ def create_external_user(
     _: bool = Depends(require_external_api_key),
 ):
     try:
-        data = create_home_user_service(db, payload)
+        data = create_home_user_service(db, payload, from_teamsphere=True)
         return generic_json_response(
             success=True,
             status_code=201,

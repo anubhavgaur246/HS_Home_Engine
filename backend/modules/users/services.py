@@ -42,10 +42,23 @@ def send_demo_request_notification(payload: dict) -> None:
             f"Tools: {tools}\n"
             f"Notes: {notes}\n"
         )
+        html_body = f"""
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#1f2937">
+          <h2 style="color:#1c5bdb;margin-bottom:16px">New Tool Demo Request</h2>
+          <table style="width:100%;border-collapse:collapse">
+            <tr><td style="padding:8px 0;font-weight:700;width:160px">Requestor</td><td style="padding:8px 0">{payload.get('requestor_name')}</td></tr>
+            <tr><td style="padding:8px 0;font-weight:700">Email</td><td style="padding:8px 0"><a href="mailto:{payload.get('email_id')}">{payload.get('email_id')}</a></td></tr>
+            <tr><td style="padding:8px 0;font-weight:700">Team / BU</td><td style="padding:8px 0">{team}</td></tr>
+            <tr><td style="padding:8px 0;font-weight:700">Tools</td><td style="padding:8px 0">{tools}</td></tr>
+            <tr><td style="padding:8px 0;font-weight:700;vertical-align:top">Notes</td><td style="padding:8px 0;white-space:pre-wrap">{notes}</td></tr>
+          </table>
+        </div>
+        """
         EmailUtils.send_email(
             to_email="anubhav.gaur2@highspring.in",
             subject=f"Demo request from {payload.get('requestor_name')}",
             body=body,
+            html_body=html_body,
             cc=["aryan.verma@highspring.in"],
         )
     except Exception:
@@ -269,7 +282,7 @@ def list_non_teamsphere_users_service(
     }
 
 
-def create_home_user_service(db: Session, payload: HomeUserCreatePayload):
+def create_home_user_service(db: Session, payload: HomeUserCreatePayload, from_teamsphere: bool = False):
     if payload.role == RoleType.SUPER_ADMIN:
         raise HTTPException(status_code=400, detail="Cannot assign the super admin role")
     if db.scalar(select(User.id).where(User.hs_email_id == payload.email)):
@@ -289,7 +302,7 @@ def create_home_user_service(db: Session, payload: HomeUserCreatePayload):
         manager=payload.manager,
         lead=payload.lead,
         role=payload.role,
-        from_teamsphere=False,
+        from_teamsphere=from_teamsphere,
         is_password_reset_required=True,
     )
     db.add(user)
