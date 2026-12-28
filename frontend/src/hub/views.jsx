@@ -372,6 +372,7 @@ function useCarousel() {
     const s = {
       pos: 0,
       hover: false,
+      navigating: false,
       dragging: false,
       moved: false,
       sx: 0,
@@ -383,6 +384,26 @@ function useCarousel() {
       inertia: 0,
     };
     const half = () => (vp.firstElementChild ? vp.firstElementChild.scrollWidth / 2 : 0);
+    const updateLayout = () => {
+      const track = vp.firstElementChild;
+      const cards = track
+        ? [...track.querySelectorAll('.tool-card:not(.tool-card-clone)')]
+        : [];
+      const cardRowWidth =
+        cards.length > 0
+          ? cards[cards.length - 1].getBoundingClientRect().right -
+            cards[0].getBoundingClientRect().left
+          : 0;
+      const isStatic =
+        window.innerWidth > 720 && cards.length > 0 && cardRowWidth <= vp.clientWidth;
+
+      vp.parentElement?.classList.toggle('static', isStatic);
+      if (isStatic) {
+        s.pos = 0;
+        s.inertia = 0;
+        vp.scrollLeft = 0;
+      }
+    };
     const wrap = () => {
       const h = half();
       if (!h) return;
@@ -390,6 +411,7 @@ function useCarousel() {
       if (s.pos < 0) s.pos += h;
     };
     const onScroll = () => {
+      if (vp.parentElement?.classList.contains('static')) return;
       if (s.autoSet) {
         s.autoSet = false;
         return;
@@ -402,7 +424,13 @@ function useCarousel() {
     const onFocusIn = () => (s.hover = true);
     const onFocusOut = () => (s.hover = false);
     const onPointerDown = (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      if (
+        vp.parentElement?.classList.contains('static') ||
+        e.pointerType !== 'mouse' ||
+        e.button !== 0
+      ) {
+        return;
+      }
       s.dragging = true;
       s.moved = false;
       s.sx = e.clientX;
@@ -420,6 +448,7 @@ function useCarousel() {
       }
     };
     const onWheel = (e) => {
+      if (vp.parentElement?.classList.contains('static')) return;
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
         e.preventDefault();
         s.pos += e.shiftKey ? e.deltaY : e.deltaX;
@@ -461,27 +490,50 @@ function useCarousel() {
     vp.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('resize', updateLayout);
+
+    const resizeObserver = new ResizeObserver(updateLayout);
+    resizeObserver.observe(vp);
+    if (vp.firstElementChild) resizeObserver.observe(vp.firstElementChild);
+    updateLayout();
 
     api.current.nav = (dir) => {
+      if (vp.parentElement?.classList.contains('static')) return;
       s.hover = true;
+      s.navigating = true;
       const c = vp.querySelector('.tool-card');
       const w = (c ? c.getBoundingClientRect().width : 300) + 24;
       s.pos += dir * w;
       wrap();
       s.autoSet = true;
+      s.inertia = 0;
       vp.scrollTo({ left: s.pos, behavior: reduce ? 'auto' : 'smooth' });
       setTimeout(() => {
+        s.navigating = false;
+        s.pos = vp.scrollLeft;
+        wrap();
         s.hover = vp.matches(':hover');
       }, 900);
     };
 
     let raf;
     const loop = () => {
-      if (vp.isConnected && !s.dragging && !document.querySelector('.backdrop.open')) {
+      if (
+        vp.isConnected &&
+        !vp.parentElement?.classList.contains('static') &&
+        !s.navigating &&
+        !s.dragging &&
+        !document.querySelector('.backdrop.open')
+      ) {
         if (Math.abs(s.inertia) > 0.2) {
           s.pos += s.inertia;
           s.inertia *= 0.94;
-        } else if (!s.hover && !reduce && !coarsePointer && window.innerWidth > 720) {
+        } else if (
+          (!s.hover || window.innerWidth <= 1180) &&
+          !reduce &&
+          !coarsePointer &&
+          window.innerWidth > 720
+        ) {
           s.pos += 0.5;
         }
         wrap();
@@ -494,6 +546,8 @@ function useCarousel() {
 
     return () => {
       cancelAnimationFrame(raf);
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', updateLayout);
       vp.removeEventListener('scroll', onScroll);
       vp.removeEventListener('mouseenter', onEnter);
       vp.removeEventListener('mouseleave', onLeave);
