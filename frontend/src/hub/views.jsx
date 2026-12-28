@@ -571,8 +571,9 @@ const QUICK_ACTIONS = [
     subtitle: '12 days balance left',
     accent: '#0F9A6C',
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>',
-    href: null,
-    enabled: false,
+    redirectPath: '/leave-apply',
+    targetTool:'teamsphere',
+    enabled: true,
   },
   {
     id: 'kra',
@@ -581,6 +582,7 @@ const QUICK_ACTIONS = [
     accent: '#D86C0A',
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle></svg>',
     redirectPath: '/kra',
+    targetTool: 'performance',
     enabled: true,
   },
   {
@@ -599,16 +601,18 @@ const QUICK_ACTIONS = [
     accent: '#D86C0A',
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.4l6-.9z"></path></svg>',
     redirectPath: '/my-review',
+    targetTool: 'performance',
     enabled: true,
   },
   {
-    id: 'clock',
-    label: 'Clocked out',
-    subtitle: '9:44 AM – 9:44 AM',
+    id: 'time-entry',
+    label: 'Time entry',
+    subtitle: 'Track weekly timesheet',
     accent: '#0F9A6C',
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
-    href: null,
-    enabled: false,
+    redirectPath: '/time-entry',
+    targetTool: 'teamsphere',
+    enabled: true,
   },
 ];
 

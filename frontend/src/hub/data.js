@@ -24,10 +24,13 @@ export const LIVE = [];
 
 const TOOL_ICON_KEYS = {
   teamsphere: 'teamsphere',
+  teamshpere: 'teamsphere',
   hat: 'hat',
   staffing: 'staffing',
   performance: 'performance',
   performanceevaluation: 'performance',
+  evaltool: 'performance',
+  evaluationtool: 'performance',
   capacitor: 'capacitor',
 };
 

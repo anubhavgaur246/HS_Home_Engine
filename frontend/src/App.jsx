@@ -570,20 +570,33 @@ export function App() {
       openLogin();
       return;
     }
-    const evaluationTool = TOOLS.find(
-      (tool) =>
-        tool.iconKey === 'performance' ||
-        /performance.*evaluation|evaluation.*performance/i.test(tool.name)
-    );
-    if (!evaluationTool?.url) {
-      toast('Performance Evaluation is not configured in the tools list.');
+
+    const targetTool = String(action?.targetTool || 'performance').toLowerCase();
+    const target = targetTool === 'teamsphere'
+      ? TOOLS.find(
+          (tool) =>
+            tool.iconKey === 'teamsphere' ||
+            /teamsphere|teamshpere/i.test(tool.name)
+        )
+      : TOOLS.find(
+          (tool) =>
+            tool.iconKey === 'performance' ||
+            /performance.*evaluation|evaluation.*performance|\beval(?:uation)?\s*tool\b/i.test(tool.name)
+        );
+
+    const targetLabel = targetTool === 'teamsphere'
+      ? 'Teamsphere'
+      : 'Performance Evaluation';
+
+    if (!target?.url) {
+      toast(`${targetLabel} is not configured in the tools list.`);
       return;
     }
-    if (evaluationTool.inactive || evaluationTool.soon) {
-      toast(`${evaluationTool.name} is not currently available`);
+    if (target.inactive || target.soon) {
+      toast(`${target.name} is not currently available`);
       return;
     }
-    launchWithSso(evaluationTool.id, user, evaluationTool, redirectPath);
+    launchWithSso(target.id, user, target, redirectPath);
   };
 
   const finishLogin = (u, p) => {
