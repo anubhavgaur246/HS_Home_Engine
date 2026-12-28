@@ -465,7 +465,8 @@ export function App() {
   const launchWithSso = async (
     id,
     activeUser = user,
-    toolOverride = null
+    toolOverride = null,
+    redirectPath = ''
   ) => {
     const t = toolOverride || T[id];
     if (!t || id === 'hub') return;
@@ -477,7 +478,7 @@ export function App() {
       expireSession();
       return;
     }
-    if (activeUser.rawRole === 'DEMO_USER') {
+    if (!redirectPath && activeUser.rawRole === 'DEMO_USER') {
       const demoUrl = launchUrlForUser(t, activeUser);
       if (!demoUrl) {
         toast(`No demo link configured for ${t.name}`);
@@ -487,7 +488,7 @@ export function App() {
       window.location.assign(demoUrl);
       return;
     }
-    if (isDirectRedirectTool(t)) {
+    if (!redirectPath && isDirectRedirectTool(t)) {
       const directUrl = String(t.url || '').trim();
       if (!directUrl) {
         toast(`No app URL configured for ${t.name}`);
@@ -543,9 +544,14 @@ export function App() {
           redirectBase = String(redirectUrl);
         }
       }
-      const target = redirectBase
+      let target = redirectBase
         ? `${redirectBase.replace(/\/+$/, '')}/${encodedToken}`
         : toolUrl;
+      if (redirectPath) {
+        const redirectTarget = new URL(target, toolUrl);
+        redirectTarget.searchParams.set('redirect_page', `"${redirectPath}"`);
+        target = redirectTarget.toString();
+      }
       const displayName = data.name || data.username || activeUser.name;
       toast(`Login completed${displayName ? ` as ${displayName}` : ''}. Opening ${t.name}...`);
       window.location.assign(target);
@@ -555,12 +561,29 @@ export function App() {
   };
 
   const handleQuickAction = (action) => {
-    const target = String(action?.href || '').trim();
-    if (!target) {
+    const redirectPath = String(action?.redirectPath || '').trim();
+    if (!redirectPath) {
       toast('This quick action is not configured.');
       return;
     }
-    window.location.assign(target);
+    if (!user?.token) {
+      openLogin();
+      return;
+    }
+    const evaluationTool = TOOLS.find(
+      (tool) =>
+        tool.iconKey === 'performance' ||
+        /performance.*evaluation|evaluation.*performance/i.test(tool.name)
+    );
+    if (!evaluationTool?.url) {
+      toast('Performance Evaluation is not configured in the tools list.');
+      return;
+    }
+    if (evaluationTool.inactive || evaluationTool.soon) {
+      toast(`${evaluationTool.name} is not currently available`);
+      return;
+    }
+    launchWithSso(evaluationTool.id, user, evaluationTool, redirectPath);
   };
 
   const finishLogin = (u, p) => {

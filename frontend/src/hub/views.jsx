@@ -580,7 +580,7 @@ const QUICK_ACTIONS = [
     subtitle: 'Add or update your goals',
     accent: '#D86C0A',
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle></svg>',
-    href: 'https://eval.hipulse.in/kras',
+    redirectPath: '/kra',
     enabled: true,
   },
   {
@@ -598,7 +598,7 @@ const QUICK_ACTIONS = [
     subtitle: 'Quarterly cycle is open',
     accent: '#D86C0A',
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.4l6-.9z"></path></svg>',
-    href: 'https://eval.hipulse.in/my-review',
+    redirectPath: '/my-review',
     enabled: true,
   },
   {
@@ -628,9 +628,8 @@ function QuickActions({ onQuickAction, disabled = false }) {
             style={{ '--accent': action.accent }}
             disabled={disabled || !action.enabled}
             onClick={() => {
-              if (!disabled && action.enabled && action.href) {
+              if (!disabled && action.enabled) {
                 if (onQuickAction) onQuickAction(action);
-                else window.location.assign(action.href);
               }
             }}
             aria-label={action.label}
